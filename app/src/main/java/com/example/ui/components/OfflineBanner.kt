@@ -94,17 +94,18 @@ fun OfflineBanner(
             modifier = modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
+                .padding(top = 10.dp)
                 .offset { IntOffset(0, offsetY.value.roundToInt()) }
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .zIndex(9999f)
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = cardBgColor
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 2.dp else 6.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 4.dp else 8.dp),
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
                     borderColor
@@ -119,10 +120,10 @@ fun OfflineBanner(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Red circular icon adapted for dark/light mode
+                        // Red circular icon adapted for dark/light mode with ample breathing room
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(iconBgColor),
                             contentAlignment = Alignment.Center
@@ -139,7 +140,7 @@ fun OfflineBanner(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Oops! You're offline.",
+                                text = "No Internet Connection!",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
@@ -147,7 +148,7 @@ fun OfflineBanner(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Please check your internet connection.",
+                                text = "Check your data pack recharge or connect to Wi-Fi.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isDark) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 13.sp

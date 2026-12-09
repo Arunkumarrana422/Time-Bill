@@ -42,9 +42,9 @@ fun ReceivePaymentScreen(
     BackHandler { onBack() }
 
     val context = LocalContext.current
-    val customersState = repository.observeCustomers(currentUserId).collectAsState(initial = emptyList())
-    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = emptyList())
-    val paymentsState = repository.observePayments(currentUserId).collectAsState(initial = emptyList())
+    val customersState = repository.observeCustomers(currentUserId).collectAsState(initial = repository.getCachedCustomers(currentUserId) ?: emptyList())
+    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = repository.getCachedJobs(currentUserId) ?: emptyList())
+    val paymentsState = repository.observePayments(currentUserId).collectAsState(initial = repository.getCachedPayments(currentUserId) ?: emptyList())
 
     var selectedCustomer by remember { mutableStateOf<Customer?>(null) }
     var selectedJobForPayment by remember { mutableStateOf<Job?>(null) }
@@ -102,29 +102,41 @@ fun ReceivePaymentScreen(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        topBar = {
-            TopAppBar(
-                title = { Text("Receive Payment", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+    val topBarContent: @Composable () -> Unit = {
+        TopAppBar(
+            title = { Text("Receive Payment", fontWeight = FontWeight.Bold) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
+        )
+    }
+
+    val isTopBarHoisted = com.example.ui.navigation.RegisterStationaryTopBar(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        content = topBarContent
+    )
+
+    Scaffold(
+        containerColor = if (isTopBarHoisted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
+        contentWindowInsets = if (isTopBarHoisted) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        topBar = {
+            if (!isTopBarHoisted) {
+                topBarContent()
+            }
         }
     ) { padding ->
         Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (isTopBarHoisted) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             Column(
@@ -139,14 +151,14 @@ fun ReceivePaymentScreen(
             val isDark = androidx.compose.foundation.isSystemInDarkTheme()
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
                 ),
-                border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 3.dp, pressedElevation = 6.dp)
+                border = androidx.compose.foundation.BorderStroke(0.8.dp, if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else Color.LightGray.copy(alpha = 0.5f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Customer Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
                     if (selectedCustomer != null && initialCustomerId.isNotBlank()) {
@@ -159,14 +171,14 @@ fun ReceivePaymentScreen(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(44.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Default.Person,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(26.dp)
+                                        modifier = Modifier.size(24.dp)
                                     )
                                 }
                             }
@@ -174,10 +186,10 @@ fun ReceivePaymentScreen(
                                 Text(
                                     text = selectedCustomer!!.name,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp,
+                                    fontSize = 16.sp,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Spacer(modifier = Modifier.height(3.dp))
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -257,7 +269,7 @@ fun ReceivePaymentScreen(
                     if (selectedCustomer != null) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -287,17 +299,19 @@ fun ReceivePaymentScreen(
                 }
             }
 
+            HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+
             // Payment Details Form Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
                 ),
-                border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 3.dp, pressedElevation = 6.dp)
+                border = androidx.compose.foundation.BorderStroke(0.8.dp, if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else Color.LightGray.copy(alpha = 0.5f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Payment Details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
                     // Job / Service Dropdown
@@ -316,8 +330,8 @@ fun ReceivePaymentScreen(
                             value = serviceTitle,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Service / Job Linked") },
-                            placeholder = { Text("No pending service / job") },
+                            label = { Text("Service Linked", maxLines = 1) },
+                            placeholder = { Text("No pending service / job", maxLines = 1) },
                             leadingIcon = { Icon(Icons.Default.Work, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                             trailingIcon = { if (pendingJobs.isNotEmpty()) ExposedDropdownMenuDefaults.TrailingIcon(expanded = serviceDropdownExpanded) },
                             modifier = Modifier.menuAnchor().fillMaxWidth(),
@@ -480,7 +494,7 @@ fun ReceivePaymentScreen(
                     isSaving = true
                     scope.launch {
                         val cust = selectedCustomer!!
-                        val payId = "pay_${System.currentTimeMillis()}"
+                        val payId = com.example.ui.util.BackendIdGenerator.generatePaymentId(cust.name, amt, payMethod, payDate)
                         val chosenJobId = selectedJobForPayment?.jobId ?: ""
                         val paymentDesc = if (payNotes.isNotBlank()) {
                             payNotes.trim()
@@ -551,7 +565,7 @@ fun ReceivePaymentScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
-                shape = RoundedCornerShape(14.dp)
+                shape = androidx.compose.foundation.shape.CircleShape
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary)

@@ -6,10 +6,16 @@ import android.content.ContextWrapper
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -151,14 +157,23 @@ fun AuthScreen(
                     scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                         try {
                             val existing = repository?.getUser(uid)
-                            val profile = existing ?: UserProfile(
-                                userId = uid,
-                                name = displayName.ifBlank { "Google User" },
-                                businessName = "My Business",
-                                mobile = "",
-                                isSetupComplete = displayName.isNotBlank(),
-                                profilePhotoUri = photo
-                            )
+                            val cleanName = displayName.takeIf { it.isNotBlank() && it != "Owner" }
+                            val profile = if (existing != null) {
+                                existing.copy(
+                                    name = existing.name.takeIf { it.isNotBlank() && it != "Owner" } ?: cleanName ?: existing.name,
+                                    profilePhotoUri = existing.profilePhotoUri.ifBlank { photo }
+                                )
+                            } else {
+                                UserProfile(
+                                    userId = uid,
+                                    name = cleanName ?: "Google User",
+                                    businessName = "",
+                                    mobile = "",
+                                    defaultRate = 1000.0,
+                                    isSetupComplete = displayName.isNotBlank(),
+                                    profilePhotoUri = photo
+                                )
+                            }
                             repository?.saveUserProfile(profile)
                             repository?.fetchAndCacheUserProfile(uid)
                         } catch (eProfile: Exception) {
@@ -332,32 +347,99 @@ fun AuthScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (!isForgotPassword) {
-                            // Top Switch Tabs: Login | Create Account
-                            TabRow(
-                                selectedTabIndex = if (isRegisterMode) 1 else 0,
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                divider = {},
+                            // Smooth Sliding Pill-Shape Switch: Login | Create Account
+                            val pillProgress by animateFloatAsState(
+                                targetValue = if (isRegisterMode) 1f else 0f,
+                                animationSpec = tween(
+                                    durationMillis = 320,
+                                    easing = FastOutSlowInEasing
+                                ),
+                                label = "auth_pill_slide"
+                            )
+                            val loginTextColor by animateColorAsState(
+                                targetValue = if (!isRegisterMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                animationSpec = tween(durationMillis = 260),
+                                label = "login_text_color"
+                            )
+                            val registerTextColor by animateColorAsState(
+                                targetValue = if (isRegisterMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                animationSpec = tween(durationMillis = 260),
+                                label = "register_text_color"
+                            )
+
+                            BoxWithConstraints(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .height(48.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                                    .padding(4.dp)
                             ) {
-                                Tab(
-                                    selected = !isRegisterMode,
-                                    onClick = {
-                                        isRegisterMode = false
-                                        clearAllErrors()
-                                    },
-                                    text = { Text("Login", fontWeight = if (!isRegisterMode) FontWeight.Bold else FontWeight.Normal) }
-                                )
-                                Tab(
-                                    selected = isRegisterMode,
-                                    onClick = {
-                                        isRegisterMode = true
-                                        clearAllErrors()
-                                    },
-                                    text = { Text("Create Account", fontWeight = if (isRegisterMode) FontWeight.Bold else FontWeight.Normal) }
-                                )
+                                val segmentWidth = maxWidth / 2
+
+                                // Sliding Active Pill Indicator
+                                Surface(
+                                    modifier = Modifier
+                                        .offset(x = segmentWidth * pillProgress)
+                                        .width(segmentWidth)
+                                        .fillMaxHeight(),
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shadowElevation = 2.dp
+                                ) {}
+
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null
+                                            ) {
+                                                if (isRegisterMode) {
+                                                    isRegisterMode = false
+                                                    clearAllErrors()
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Login",
+                                            color = loginTextColor,
+                                            fontWeight = if (!isRegisterMode) FontWeight.Bold else FontWeight.SemiBold,
+                                            fontSize = 14.sp
+                                        )
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clip(CircleShape)
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null
+                                            ) {
+                                                if (!isRegisterMode) {
+                                                    isRegisterMode = true
+                                                    clearAllErrors()
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Create Account",
+                                            color = registerTextColor,
+                                            fontWeight = if (isRegisterMode) FontWeight.Bold else FontWeight.SemiBold,
+                                            fontSize = 14.sp
+                                        )
+                                    }
+                                }
                             }
 
                             Spacer(modifier = Modifier.height(20.dp))
@@ -411,60 +493,60 @@ fun AuthScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                         }
 
-                        if (isRegisterMode) {
-                            val isFullNameError = fullNameError != null
-                            OutlinedTextField(
-                                value = fullName,
-                                onValueChange = { 
-                                    fullName = it
-                                    if (fullNameError != null) fullNameError = null
-                                },
-                                label = { Text("Full Name *") },
-                                isError = isFullNameError,
-                                supportingText = {
-                                    if (isFullNameError) {
-                                        Text(fullNameError ?: "Full name is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                    }
-                                },
-                                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
+                        AnimatedVisibility(
+                            visible = isRegisterMode,
+                            enter = expandVertically(
+                                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                            ) + fadeIn(animationSpec = tween(durationMillis = 260)),
+                            exit = shrinkVertically(
+                                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+                            ) + fadeOut(animationSpec = tween(durationMillis = 220))
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                val isFullNameError = fullNameError != null
+                                OutlinedTextField(
+                                    value = fullName,
+                                    onValueChange = { 
+                                        fullName = it
+                                        if (fullNameError != null) fullNameError = null
+                                    },
+                                    label = { Text("Full Name *") },
+                                    isError = isFullNameError,
+                                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
 
-                            OutlinedTextField(
-                                value = businessName,
-                                onValueChange = { businessName = it },
-                                label = { Text("Business / Service Name (Optional)") },
-                                leadingIcon = { Icon(Icons.Default.Business, contentDescription = null) },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
+                                OutlinedTextField(
+                                    value = businessName,
+                                    onValueChange = { businessName = it },
+                                    label = { Text("Business Name (Optional)", maxLines = 1) },
+                                    leadingIcon = { Icon(Icons.Default.Business, contentDescription = null) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
 
-                            val isMobileError = mobile.isNotEmpty() && mobile.length < 10
-                            OutlinedTextField(
-                                value = mobile,
-                                onValueChange = { input ->
-                                    val digits = input.filter { it.isDigit() }.take(10)
-                                    mobile = digits
-                                },
-                                label = { Text("Mobile Number (Optional)") },
-                                leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                                isError = isMobileError,
-                                supportingText = {
-                                    if (isMobileError) {
-                                        Text("Mobile number must be 10 digits (${mobile.length}/10)", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
+                                val isMobileError = mobile.isNotEmpty() && mobile.length < 10
+                                OutlinedTextField(
+                                    value = mobile,
+                                    onValueChange = { input ->
+                                        val digits = input.filter { it.isDigit() }.take(10)
+                                        mobile = digits
+                                    },
+                                    label = { Text("Mobile Number (Optional)", maxLines = 1) },
+                                    leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                    isError = isMobileError,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                            }
                         }
 
                         val isEmailError = emailError != null
@@ -476,17 +558,12 @@ fun AuthScreen(
                             },
                             label = { Text("Email Address *") },
                             isError = isEmailError,
-                            supportingText = {
-                                if (isEmailError) {
-                                    Text(emailError ?: "Email address is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                }
-                            },
                             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp)
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         if (!isForgotPassword) {
                             val isPasswordError = passwordError != null
@@ -498,11 +575,6 @@ fun AuthScreen(
                                 },
                                 label = { Text("Password *") },
                                 isError = isPasswordError,
-                                supportingText = {
-                                    if (isPasswordError) {
-                                        Text(passwordError ?: "Password is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                    }
-                                },
                                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                                 trailingIcon = {
                                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -519,6 +591,7 @@ fun AuthScreen(
                             )
 
                             if (!isRegisterMode) {
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.End
@@ -538,45 +611,52 @@ fun AuthScreen(
                                         )
                                     }
                                 }
+                                Spacer(modifier = Modifier.height(10.dp))
                             } else {
-                                Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.height(14.dp))
                             }
                         }
 
-                        if (isRegisterMode) {
-                            val isConfirmPasswordError = confirmPasswordError != null
-                            OutlinedTextField(
-                                value = confirmPassword,
-                                onValueChange = { 
-                                    confirmPassword = it
-                                    if (confirmPasswordError != null) confirmPasswordError = null
-                                },
-                                label = { Text("Confirm Password *") },
-                                isError = isConfirmPasswordError,
-                                supportingText = {
-                                    if (isConfirmPasswordError) {
-                                        Text(confirmPasswordError ?: "Passwords do not match *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                    }
-                                },
-                                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                                trailingIcon = {
-                                    IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
-                                        Icon(
-                                            imageVector = if (confirmPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                            contentDescription = if (confirmPasswordVisible) "Hide password" else "Show password"
-                                        )
-                                    }
-                                },
-                                visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                        } else if (!isForgotPassword) {
+                        AnimatedVisibility(
+                            visible = isRegisterMode,
+                            enter = expandVertically(
+                                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+                            ) + fadeIn(animationSpec = tween(durationMillis = 260)),
+                            exit = shrinkVertically(
+                                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+                            ) + fadeOut(animationSpec = tween(durationMillis = 220))
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                val isConfirmPasswordError = confirmPasswordError != null
+                                OutlinedTextField(
+                                    value = confirmPassword,
+                                    onValueChange = { 
+                                        confirmPassword = it
+                                        if (confirmPasswordError != null) confirmPasswordError = null
+                                    },
+                                    label = { Text("Confirm Password *") },
+                                    isError = isConfirmPasswordError,
+                                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                                    trailingIcon = {
+                                        IconButton(onClick = { confirmPasswordVisible = !confirmPasswordVisible }) {
+                                            Icon(
+                                                imageVector = if (confirmPasswordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                                contentDescription = if (confirmPasswordVisible) "Hide password" else "Show password"
+                                            )
+                                        }
+                                    },
+                                    visualTransformation = if (confirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                Spacer(modifier = Modifier.height(14.dp))
+                            }
+                        }
+                        if (!isRegisterMode && !isForgotPassword) {
                             Spacer(modifier = Modifier.height(6.dp))
-                        } else {
-                            Spacer(modifier = Modifier.height(16.dp))
+                        } else if (isForgotPassword) {
+                            Spacer(modifier = Modifier.height(14.dp))
                         }
 
                         // Main Action Button
@@ -640,8 +720,9 @@ fun AuthScreen(
                                                 val profile = UserProfile(
                                                     userId = uid,
                                                     name = fullName.trim(),
-                                                    businessName = businessName.trim().ifBlank { "My Business" },
+                                                    businessName = businessName.trim(),
                                                     mobile = mobile.trim(),
+                                                    defaultRate = 1000.0,
                                                     isSetupComplete = fullName.isNotBlank()
                                                 )
                                                 if (repository != null) {
@@ -697,7 +778,7 @@ fun AuthScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CircleShape,
                             enabled = !isEmailAuthLoading && !isGoogleAuthLoading
                         ) {
                             if (isEmailAuthLoading) {
@@ -719,7 +800,7 @@ fun AuthScreen(
                             }
                         }
 
-                        if (!isForgotPassword) {
+                        if (!isForgotPassword && !isRegisterMode) {
                             Spacer(modifier = Modifier.height(16.dp))
 
                             // Or divider
@@ -751,7 +832,7 @@ fun AuthScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = CircleShape,
                                 enabled = !isEmailAuthLoading && !isGoogleAuthLoading,
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     containerColor = MaterialTheme.colorScheme.surface

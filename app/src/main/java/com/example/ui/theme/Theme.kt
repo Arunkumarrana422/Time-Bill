@@ -52,5 +52,18 @@ fun TimeBillTheme(
             else -> LightColorScheme
         }
 
-    MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
+    val currentDensity = androidx.compose.ui.platform.LocalDensity.current
+    val balancedDensity = androidx.compose.runtime.remember(currentDensity) {
+        androidx.compose.ui.unit.Density(
+            density = currentDensity.density * 0.90f,
+            fontScale = (currentDensity.fontScale * 0.92f).coerceIn(0.85f, 1.0f)
+        )
+    }
+
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides balancedDensity
+    ) {
+        MaterialTheme(colorScheme = colorScheme, typography = Typography, content = content)
+    }
 }
+

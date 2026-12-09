@@ -37,8 +37,8 @@ fun PaymentListScreen(
     val scope = rememberCoroutineScope()
     var isRefreshing by remember { mutableStateOf(false) }
 
-    val paymentsState = repository.observePayments(currentUserId).collectAsState(initial = emptyList())
-    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = emptyList())
+    val paymentsState = repository.observePayments(currentUserId).collectAsState(initial = repository.getCachedPayments(currentUserId) ?: emptyList())
+    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = repository.getCachedJobs(currentUserId) ?: emptyList())
     var searchQuery by remember { mutableStateOf("") }
 
     val filteredPayments = remember(paymentsState.value, searchQuery) {
@@ -55,29 +55,41 @@ fun PaymentListScreen(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        topBar = {
-            TopAppBar(
-                title = { Text("Payment History", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+    val topBarContent: @Composable () -> Unit = {
+        TopAppBar(
+            title = { Text("Payment History", fontWeight = FontWeight.Bold) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
+        )
+    }
+
+    val isTopBarHoisted = com.example.ui.navigation.RegisterStationaryTopBar(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        content = topBarContent
+    )
+
+    Scaffold(
+        containerColor = if (isTopBarHoisted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
+        contentWindowInsets = if (isTopBarHoisted) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        topBar = {
+            if (!isTopBarHoisted) {
+                topBarContent()
+            }
         }
     ) { padding ->
         Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (isTopBarHoisted) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             PullToRefreshBox(
@@ -103,22 +115,10 @@ fun PaymentListScreen(
                 ) {
             // Search Input Box
             Box(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 10.dp)) {
-                OutlinedTextField(
+                com.example.ui.components.CompactPillSearchBar(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search by customer name, method...", maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear")
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    maxLines = 1,
-                    shape = RoundedCornerShape(12.dp)
+                    placeholder = "Search by customer, method..."
                 )
             }
 
@@ -137,10 +137,10 @@ fun PaymentListScreen(
                 }
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)
                 ) {
-                    items(filteredPayments) { payment ->
+                    items(filteredPayments.size) { index ->
+                        val payment = filteredPayments[index]
                         val job = if (payment.jobId.isNotEmpty()) jobsState.value.find { it.jobId == payment.jobId } else null
                         val displayDescription = when {
                             job != null -> "Payment for ${job.serviceName}"
@@ -152,24 +152,14 @@ fun PaymentListScreen(
                             else -> "Payment for Service"
                         }
 
-                        val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-                        val paymentCardShape = RoundedCornerShape(14.dp)
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = paymentCardShape,
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
-                            ),
-                            border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                            elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 4.dp, pressedElevation = 7.dp)
-                        ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
-                                modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp).fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(payment.customerName.ifBlank { "Customer" }, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Text(payment.customerName.ifBlank { "Customer" }, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = displayDescription,
@@ -184,7 +174,7 @@ fun PaymentListScreen(
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text("₹${formatIndianCurrency(payment.amount)}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF16A34A))
+                                    Text("₹${formatIndianCurrency(payment.amount)}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF16A34A))
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
                                         color = Color(0xFFDCFCE7),
@@ -193,12 +183,18 @@ fun PaymentListScreen(
                                         Text(
                                             text = "Received",
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                            fontSize = 11.sp,
+                                            fontSize = 10.5.sp,
                                             color = Color(0xFF166534),
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
                                 }
+                            }
+                            if (index < filteredPayments.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.8.dp,
+                                    color = Color.LightGray.copy(alpha = 0.5f)
+                                )
                             }
                         }
                     }

@@ -21,6 +21,9 @@ interface CustomerDao {
     @Query("SELECT * FROM customers WHERE userId = :userId ORDER BY updatedAt DESC, customerId DESC")
     fun observeCustomers(userId: String): Flow<List<Customer>>
 
+    @Query("SELECT * FROM customers WHERE userId = :userId")
+    suspend fun getCustomersList(userId: String): List<Customer>
+
     @Query("SELECT * FROM customers WHERE customerId = :customerId")
     suspend fun getCustomerById(customerId: String): Customer?
 

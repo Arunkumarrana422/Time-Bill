@@ -56,4 +56,40 @@ object ImageUtils {
             null
         }
     }
+
+    fun generateAvatarBitmap(text: String, bgColor: Int, size: Int = 240): Bitmap {
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val bgPaint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            color = bgColor
+            style = android.graphics.Paint.Style.FILL
+        }
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint)
+
+        val textPaint = android.graphics.Paint().apply {
+            isAntiAlias = true
+            color = android.graphics.Color.WHITE
+            textSize = size * 0.42f
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+        val yPos = (canvas.height / 2f - (textPaint.descent() + textPaint.ascent()) / 2f)
+        canvas.drawText(text.take(2).uppercase(), size / 2f, yPos, textPaint)
+        return bitmap
+    }
+
+    fun generatePresetAvatarBase64(text: String, bgColor: Int): String {
+        return try {
+            val bitmap = generateAvatarBitmap(text, bgColor)
+            val outputStream = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+            val bytes = outputStream.toByteArray()
+            val base64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            "data:image/png;base64,$base64"
+        } catch (e: Exception) {
+            Log.e("ImageUtils", "Failed to generate preset avatar", e)
+            ""
+        }
+    }
 }

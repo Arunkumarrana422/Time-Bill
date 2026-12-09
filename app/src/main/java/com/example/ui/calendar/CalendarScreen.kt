@@ -51,7 +51,7 @@ fun CalendarScreen(
     var isRefreshing by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
-    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = emptyList())
+    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = repository.getCachedJobs(currentUserId) ?: emptyList())
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
     val monthFormat = remember { SimpleDateFormat("MMMM yyyy", Locale.getDefault()) }
     val monthPrefixFormat = remember { SimpleDateFormat("yyyy-MM", Locale.getDefault()) }
@@ -121,29 +121,41 @@ fun CalendarScreen(
     val totalEarnings = filteredJobs.sumOf { it.finalAmount }
     val totalMinutes = filteredJobs.sumOf { it.billableDurationMinutes }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        topBar = {
-            TopAppBar(
-                title = { Text("Job Calendar", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+    val topBarContent: @Composable () -> Unit = {
+        TopAppBar(
+            title = { Text("Job Calendar", fontWeight = FontWeight.Bold) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
+        )
+    }
+
+    val isTopBarHoisted = com.example.ui.navigation.RegisterStationaryTopBar(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        content = topBarContent
+    )
+
+    Scaffold(
+        containerColor = if (isTopBarHoisted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
+        contentWindowInsets = if (isTopBarHoisted) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        topBar = {
+            if (!isTopBarHoisted) {
+                topBarContent()
+            }
         }
     ) { padding ->
         Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (isTopBarHoisted) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             PullToRefreshBox(
@@ -221,7 +233,7 @@ fun CalendarScreen(
                         filterMode = CalendarFilterMode.TODAY
                     },
                     label = { Text("Today") },
-                    shape = RoundedCornerShape(8.dp)
+                    shape = androidx.compose.foundation.shape.CircleShape
                 )
                 FilterChip(
                     selected = filterMode == CalendarFilterMode.YESTERDAY,
@@ -230,7 +242,7 @@ fun CalendarScreen(
                         filterMode = CalendarFilterMode.YESTERDAY
                     },
                     label = { Text("Yesterday") },
-                    shape = RoundedCornerShape(8.dp)
+                    shape = androidx.compose.foundation.shape.CircleShape
                 )
                 FilterChip(
                     selected = filterMode == CalendarFilterMode.THIS_MONTH,
@@ -238,7 +250,7 @@ fun CalendarScreen(
                         filterMode = CalendarFilterMode.THIS_MONTH
                     },
                     label = { Text("This Month") },
-                    shape = RoundedCornerShape(8.dp)
+                    shape = androidx.compose.foundation.shape.CircleShape
                 )
                 FilterChip(
                     selected = filterMode == CalendarFilterMode.THIS_YEAR,
@@ -246,22 +258,21 @@ fun CalendarScreen(
                         filterMode = CalendarFilterMode.THIS_YEAR
                     },
                     label = { Text("This Year") },
-                    shape = RoundedCornerShape(8.dp)
+                    shape = androidx.compose.foundation.shape.CircleShape
                 )
             }
 
-            // Summary Card
-            val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-            val summaryCardShape = RoundedCornerShape(14.dp)
-            Card(
+            // Summary Section
+            val summaryCardShape = RoundedCornerShape(12.dp)
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = summaryCardShape,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp, pressedElevation = 7.dp)
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                border = androidx.compose.foundation.BorderStroke(0.8.dp, androidx.compose.ui.graphics.Color.LightGray.copy(alpha = 0.5f)),
+                shadowElevation = 0.dp
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(displayPeriodTitle, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(displayPeriodTitle, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         "Jobs: ${filteredJobs.size} • Hours: ${totalMinutes / 60}h ${totalMinutes % 60}m • Earnings: ₹${formatIndianCurrency(totalEarnings)}",
@@ -271,7 +282,7 @@ fun CalendarScreen(
                 }
             }
 
-            Text("Jobs List (${filteredJobs.size}):", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("Jobs List (${filteredJobs.size}):", fontWeight = FontWeight.Bold, fontSize = 15.sp)
 
             if (filteredJobs.isEmpty()) {
                 Box(
@@ -289,23 +300,14 @@ fun CalendarScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp)
                 ) {
-                    items(filteredJobs) { job ->
-                        val jobCardShape = RoundedCornerShape(12.dp)
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = jobCardShape,
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
-                            ),
-                            border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                            elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 4.dp, pressedElevation = 7.dp)
-                        ) {
+                    items(filteredJobs.size) { index ->
+                        val job = filteredJobs[index]
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier
-                                    .padding(16.dp)
+                                    .padding(vertical = 12.dp, horizontal = 4.dp)
                                     .fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -323,10 +325,16 @@ fun CalendarScreen(
                                     Text(
                                         "₹${formatIndianCurrency(job.finalAmount)}",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
+                                        fontSize = 15.sp,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
+                            }
+                            if (index < filteredJobs.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.8.dp,
+                                    color = androidx.compose.ui.graphics.Color.LightGray.copy(alpha = 0.5f)
+                                )
                             }
                         }
                     }

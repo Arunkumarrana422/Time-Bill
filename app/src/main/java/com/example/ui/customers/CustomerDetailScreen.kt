@@ -53,9 +53,9 @@ fun CustomerDetailScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isRefreshing by remember { mutableStateOf(false) }
-    val customersState = repository.observeCustomers(currentUserId).collectAsState(initial = emptyList())
-    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = emptyList())
-    val paymentsState = repository.observePayments(currentUserId).collectAsState(initial = emptyList())
+    val customersState = repository.observeCustomers(currentUserId).collectAsState(initial = repository.getCachedCustomers(currentUserId) ?: emptyList())
+    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = repository.getCachedJobs(currentUserId) ?: emptyList())
+    val paymentsState = repository.observePayments(currentUserId).collectAsState(initial = repository.getCachedPayments(currentUserId) ?: emptyList())
 
     val customer = customersState.value.find { it.customerId == customerId }
     val customerJobs = jobsState.value.filter { it.customerId == customerId }
@@ -78,52 +78,57 @@ fun CustomerDetailScreen(
     }
 
     val totalBilling = if (customerJobs.isNotEmpty()) customerJobs.sumOf { it.finalAmount } else customer.totalAmount
-    val paymentsSum = customerPayments.sumOf { it.amount }
-    val jobsPaidSum = customerJobs.sumOf { it.paidAmount }
-    
-    // Accurate single-counted total paid from recorded payments
-    val effectivePaid = if (customerPayments.isNotEmpty()) {
-        paymentsSum
-    } else if (jobsPaidSum > 0) {
-        jobsPaidSum
+    val pendingDue = if (customerJobs.isNotEmpty()) {
+        customerJobs.sumOf { it.pendingAmount }
     } else {
-        customer.paidAmount
+        customer.pendingAmount
     }
-    
-    val pendingDue = maxOf(0.0, totalBilling - effectivePaid)
+    val effectivePaid = maxOf(0.0, totalBilling - pendingDue)
+
+    val topBarContent: @Composable () -> Unit = {
+        TopAppBar(
+            title = { Text(customer.name, fontWeight = FontWeight.Bold) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                }
+            },
+            actions = {
+                IconButton(onClick = {
+                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${customer.mobile}"))
+                    context.startActivity(intent)
+                }) {
+                    Icon(Icons.Default.Phone, contentDescription = "Call")
+                }
+                IconButton(onClick = {
+                    val msg = "Hello ${customer.name}, your total bill is ₹${formatIndianCurrency(totalBilling)}, Total Paid: ₹${formatIndianCurrency(effectivePaid)}, and Pending Due: ₹${formatIndianCurrency(pendingDue)} for Time Bill work. Please make payment at your earliest convenience. Thank you!"
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=${customer.mobile}&text=${Uri.encode(msg)}"))
+                    context.startActivity(intent)
+                }) {
+                    Icon(Icons.Default.Chat, contentDescription = "WhatsApp Reminder", tint = Color(0xFF25D366))
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        )
+    }
+
+    val isTopBarHoisted = com.example.ui.navigation.RegisterStationaryTopBar(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        content = topBarContent
+    )
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        containerColor = if (isTopBarHoisted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
+        contentWindowInsets = if (isTopBarHoisted) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
-            TopAppBar(
-                title = { Text(customer.name, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = {
-                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${customer.mobile}"))
-                        context.startActivity(intent)
-                    }) {
-                        Icon(Icons.Default.Phone, contentDescription = "Call")
-                    }
-                    IconButton(onClick = {
-                        val msg = "Hello ${customer.name}, your total bill is ₹${formatIndianCurrency(totalBilling)}, Total Paid: ₹${formatIndianCurrency(effectivePaid)}, and Pending Due: ₹${formatIndianCurrency(pendingDue)} for Time Bill work. Please make payment at your earliest convenience. Thank you!"
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=${customer.mobile}&text=${Uri.encode(msg)}"))
-                        context.startActivity(intent)
-                    }) {
-                        Icon(Icons.Default.Chat, contentDescription = "WhatsApp Reminder", tint = Color(0xFF25D366))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            )
+            if (!isTopBarHoisted) {
+                topBarContent()
+            }
         },
         floatingActionButton = {
             AnimatedVisibility(
@@ -133,8 +138,16 @@ fun CustomerDetailScreen(
             ) {
                 ExtendedFloatingActionButton(
                     onClick = {
-                        onNavigate(Screen.ReceivePayment.createRoute(customer.customerId))
+                        if (pendingDue > 0) {
+                            onNavigate(Screen.ReceivePayment.createRoute(customer.customerId))
+                        } else {
+                            com.example.ui.components.ToastManager.showInfo(
+                                context,
+                                "All dues are already paid"
+                            )
+                        }
                     },
+                    shape = androidx.compose.foundation.shape.CircleShape,
                     icon = { Icon(Icons.Default.Payment, contentDescription = null) },
                     text = { Text("Receive Payment", fontWeight = FontWeight.Bold) },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -147,7 +160,7 @@ fun CustomerDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (isTopBarHoisted) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             PullToRefreshBox(
@@ -170,53 +183,53 @@ fun CustomerDetailScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 20.dp + padding.calculateBottomPadding()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 20.dp + padding.calculateBottomPadding())
                 ) {
-            // Customer Ledger Summary Card
+            // Customer Ledger Summary Section
             item {
-                val summaryCardShape = RoundedCornerShape(16.dp)
-                Card(
+                val summaryCardShape = RoundedCornerShape(12.dp)
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = summaryCardShape,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp, pressedElevation = 7.dp)
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    border = androidx.compose.foundation.BorderStroke(0.8.dp, Color.LightGray.copy(alpha = 0.5f)),
+                    shadowElevation = 0.dp
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Ledger Summary", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Spacer(modifier = Modifier.height(8.dp))
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text("Ledger Summary", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Spacer(modifier = Modifier.height(6.dp))
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
-                            Text("Mobile: ${customer.mobile}")
+                            Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text("Mobile: ${customer.mobile}", style = MaterialTheme.typography.bodyMedium)
                         }
                         if (customer.village.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
-                                Text("Village / Location: ${customer.village}")
+                                Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                                Text("Village / Location: ${customer.village}", style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                         if (customer.notes.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary)
-                                Text("Notes: ${customer.notes}")
+                                Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                                Text("Notes: ${customer.notes}", style = MaterialTheme.typography.bodyMedium)
                             }
                         }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        HorizontalDivider()
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
+                        HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Total Billing", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("₹${formatIndianCurrency(totalBilling)}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text("₹${formatIndianCurrency(totalBilling)}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             }
                             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("Total Paid", style = MaterialTheme.typography.bodySmall, color = Color(0xFF16A34A))
-                                Text("₹${formatIndianCurrency(effectivePaid)}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF16A34A))
+                                Text("₹${formatIndianCurrency(effectivePaid)}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF16A34A))
                             }
                             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                                 val isNewCustomer = customerJobs.isEmpty()
@@ -227,18 +240,20 @@ fun CustomerDetailScreen(
                                 Text(
                                     text = pendingText,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
+                                    fontSize = 15.sp,
                                     color = pendingColor
                                 )
                             }
                         }
                     }
                 }
+                Spacer(modifier = Modifier.height(16.dp))
             }
 
             // Job History Section
             item {
-                Text("Job History (${customerJobs.size})", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("Job History (${customerJobs.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
             }
 
             if (customerJobs.isEmpty()) {
@@ -246,8 +261,8 @@ fun CustomerDetailScreen(
                     Text("No jobs found for this customer.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                items(customerJobs) { job ->
-                    // Calculate accurate job paid & pending dynamically
+                items(customerJobs.size) { index ->
+                    val job = customerJobs[index]
                     val jobSpecificPayments = customerPayments.filter { it.jobId == job.jobId }.sumOf { it.amount }
                     val actualJobPaid = if (jobSpecificPayments > 0) {
                         jobSpecificPayments
@@ -259,20 +274,14 @@ fun CustomerDetailScreen(
                     val actualJobPending = maxOf(0.0, job.finalAmount - actualJobPaid)
                     val isJobFullyPaid = actualJobPending <= 0.0
 
-                    val jobItemShape = RoundedCornerShape(14.dp)
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = jobItemShape,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp, pressedElevation = 7.dp)
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
-                            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp).fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(job.serviceName, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(job.serviceName, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text("${job.date} • ${job.billableDurationMinutes / 60}h ${job.billableDurationMinutes % 60}m", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (!isJobFullyPaid && actualJobPaid > 0) {
@@ -281,7 +290,7 @@ fun CustomerDetailScreen(
                                 }
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("₹${formatIndianCurrency(job.finalAmount)}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+                                Text("₹${formatIndianCurrency(job.finalAmount)}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
@@ -289,7 +298,7 @@ fun CustomerDetailScreen(
                                 ) {
                                     Text(
                                         text = if (isJobFullyPaid) "Paid" else "Pending: ₹${formatIndianCurrency(actualJobPending)}",
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                         fontSize = 11.sp,
                                         color = if (isJobFullyPaid) Color(0xFF166534) else Color(0xFF991B1B),
                                         fontWeight = FontWeight.Bold
@@ -297,13 +306,21 @@ fun CustomerDetailScreen(
                                 }
                             }
                         }
+                        if (index < customerJobs.lastIndex) {
+                            HorizontalDivider(
+                                thickness = 0.8.dp,
+                                color = Color.LightGray.copy(alpha = 0.5f)
+                            )
+                        }
                     }
                 }
             }
 
             // Payment History Section
             item {
-                Text("Payment History (${customerPayments.size})", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Payment History (${customerPayments.size})", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(6.dp))
             }
 
             if (customerPayments.isEmpty()) {
@@ -311,24 +328,25 @@ fun CustomerDetailScreen(
                     Text("No payments recorded yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                items(customerPayments) { payment ->
-                    val paymentCardShape = RoundedCornerShape(14.dp)
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = paymentCardShape,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp, pressedElevation = 7.dp)
-                    ) {
+                items(customerPayments.size) { index ->
+                    val payment = customerPayments[index]
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
-                            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp).fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
-                                Text(if (payment.notes.isNotBlank() && !payment.notes.contains("job_")) payment.notes else "Payment via ${payment.method}", fontWeight = FontWeight.Bold)
+                                Text(if (payment.notes.isNotBlank() && !payment.notes.contains("job_")) payment.notes else "Payment via ${payment.method}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Text("${payment.method} • ${payment.date}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text("₹${formatIndianCurrency(payment.amount)}", fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), fontSize = 16.sp)
+                            Text("₹${formatIndianCurrency(payment.amount)}", fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), fontSize = 15.sp)
+                        }
+                        if (index < customerPayments.lastIndex) {
+                            HorizontalDivider(
+                                thickness = 0.8.dp,
+                                color = Color.LightGray.copy(alpha = 0.5f)
+                            )
                         }
                     }
                 }

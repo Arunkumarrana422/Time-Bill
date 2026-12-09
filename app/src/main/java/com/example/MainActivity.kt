@@ -152,13 +152,14 @@ class MainActivity : ComponentActivity() {
                         currentUser?.uid?.let { uid ->
                             scope.launch {
                                 try {
-                                    // 1. Always load local profile from Room Database instantly
-                                    val profile = repository.getUser(uid)
+                                    // 1. Always load local profile from Room Database instantly, ensuring fallback initialized
+                                    val profile = repository.getUser(uid) ?: repository.fetchAndCacheUserProfile(uid)
                                     userProfile = profile
                                     repository.seedDefaultServicesIfNeeded(uid)
 
                                     // 2. Only sync from Firestore when internet is available
                                     if (isConnected) {
+                                        repository.fetchAndCacheUserProfile(uid)
                                         repository.startRealtimeProfileListener(uid, scope)
                                         repository.syncDataFromFirestore(uid)
                                     }
@@ -265,6 +266,11 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+
+                    // Text-only In-App Toast Host (without app logo icon)
+                    com.example.ui.components.InAppToastHost(
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
                 }
             }
         }

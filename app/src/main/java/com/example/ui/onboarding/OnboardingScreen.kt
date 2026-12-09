@@ -91,7 +91,7 @@ fun OnboardingScreen(
                             onFinish()
                         }
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = androidx.compose.foundation.shape.CircleShape,
                     modifier = Modifier.height(50.dp)
                 ) {
                     Text(

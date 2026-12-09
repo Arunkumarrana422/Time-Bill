@@ -33,13 +33,18 @@ fun ServiceListScreen(
     repository: TimeBillRepository,
     onBack: () -> Unit
 ) {
-    val servicesState = repository.observeServices(currentUserId).collectAsState(initial = emptyList())
+    val servicesState = repository.observeServices(currentUserId).collectAsState(initial = repository.getCachedServices(currentUserId) ?: emptyList())
+    val userProfileState = repository.observeUserProfile(currentUserId).collectAsState(initial = repository.getCachedUserProfile(currentUserId))
+    val defaultHourlyRateFromProfile = remember(userProfileState.value) {
+        (userProfileState.value?.defaultRate ?: 1000.0).toInt().toString()
+    }
+
     var showAddDialog by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
 
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var hourlyRate by remember { mutableStateOf("500") }
+    var hourlyRate by remember { mutableStateOf("1000") }
     var addServiceError by remember { mutableStateOf<String?>(null) }
     var isAddingService by remember { mutableStateOf(false) }
 
@@ -53,26 +58,42 @@ fun ServiceListScreen(
 
     val scope = rememberCoroutineScope()
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        topBar = {
-            TopAppBar(
-                title = { Text("Services & Rates", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+    val topBarContent: @Composable () -> Unit = {
+        TopAppBar(
+            title = { Text("Services & Rates", fontWeight = FontWeight.Bold) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
+        )
+    }
+
+    val isTopBarHoisted = com.example.ui.navigation.RegisterStationaryTopBar(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        content = topBarContent
+    )
+
+    Scaffold(
+        containerColor = if (isTopBarHoisted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
+        contentWindowInsets = if (isTopBarHoisted) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        topBar = {
+            if (!isTopBarHoisted) {
+                topBarContent()
+            }
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { showAddDialog = true },
+                onClick = { 
+                    hourlyRate = defaultHourlyRateFromProfile
+                    showAddDialog = true 
+                },
+                shape = androidx.compose.foundation.shape.CircleShape,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
@@ -84,7 +105,7 @@ fun ServiceListScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (isTopBarHoisted) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             PullToRefreshBox(
@@ -103,51 +124,49 @@ fun ServiceListScreen(
                 },
                 modifier = Modifier.fillMaxSize()
             ) {
+                val servicesList = servicesState.value
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
-                    contentPadding = PaddingValues(top = 16.dp, bottom = 20.dp + padding.calculateBottomPadding()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp + padding.calculateBottomPadding())
                 ) {
-                    items(servicesState.value) { service ->
-                val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-                val cardShape = RoundedCornerShape(14.dp)
-                Card(
-                    onClick = {
-                        editingService = service
-                        editName = service.name
-                        editDescription = service.description
-                        editHourlyRate = service.hourlyRate.toInt().toString()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(cardShape),
-                    shape = cardShape,
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
-                    ),
-                    border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 2.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(service.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            if (service.description.isNotEmpty()) {
-                                Text(service.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    items(servicesList.size) { index ->
+                        val service = servicesList[index]
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    editingService = service
+                                    editName = service.name
+                                    editDescription = service.description
+                                    editHourlyRate = service.hourlyRate.toInt().toString()
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp).fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(service.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    if (service.description.isNotEmpty()) {
+                                        Text(service.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("₹${formatIndianCurrency(service.hourlyRate)}/hr", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            if (index < servicesList.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.8.dp,
+                                    color = androidx.compose.ui.graphics.Color.LightGray.copy(alpha = 0.5f)
+                                )
                             }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("₹${formatIndianCurrency(service.hourlyRate)}/hr", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
-                            Icon(Icons.Default.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                        }
                     }
-                }
-            }
                 }
             }
         }
@@ -165,7 +184,7 @@ fun ServiceListScreen(
                 },
                 title = { Text("Add Service", fontWeight = FontWeight.Bold) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         OutlinedTextField(
                             value = name,
                             onValueChange = { 
@@ -175,11 +194,6 @@ fun ServiceListScreen(
                             label = { Text("Service Name *") },
                             singleLine = true,
                             isError = isNameError,
-                            supportingText = {
-                                if (isNameError) {
-                                    Text("Service name is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                }
-                            },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -200,11 +214,6 @@ fun ServiceListScreen(
                             label = { Text("Hourly Rate (₹) *") },
                             singleLine = true,
                             isError = isRateError,
-                            supportingText = {
-                                if (isRateError) {
-                                    Text("Valid rate greater than ₹0 is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                }
-                            },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -224,7 +233,7 @@ fun ServiceListScreen(
                             }
                             isAddingService = true
                             scope.launch {
-                                val srvId = "srv_${System.currentTimeMillis()}"
+                                val srvId = com.example.ui.util.BackendIdGenerator.generateServiceId(name.trim())
                                 val service = ServiceItem(
                                     serviceId = srvId,
                                     userId = currentUserId,
@@ -242,7 +251,8 @@ fun ServiceListScreen(
                                 showAddDialog = false
                             }
                         },
-                        enabled = !isAddingService
+                        enabled = !isAddingService,
+                        shape = androidx.compose.foundation.shape.CircleShape
                     ) {
                         if (isAddingService) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
@@ -252,10 +262,13 @@ fun ServiceListScreen(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { 
-                        showAddDialog = false 
-                        addServiceError = null
-                    }) {
+                    TextButton(
+                        onClick = { 
+                            showAddDialog = false 
+                            addServiceError = null
+                        },
+                        shape = androidx.compose.foundation.shape.CircleShape
+                    ) {
                         Text("Cancel")
                     }
                 }
@@ -345,7 +358,8 @@ fun ServiceListScreen(
                                 editingService = null
                             }
                         },
-                        enabled = !isUpdatingService
+                        enabled = !isUpdatingService,
+                        shape = androidx.compose.foundation.shape.CircleShape
                     ) {
                         if (isUpdatingService) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
@@ -355,10 +369,13 @@ fun ServiceListScreen(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { 
-                        editingService = null 
-                        editServiceError = null
-                    }) {
+                    TextButton(
+                        onClick = { 
+                            editingService = null 
+                            editServiceError = null
+                        },
+                        shape = androidx.compose.foundation.shape.CircleShape
+                    ) {
                         Text("Cancel")
                     }
                 }

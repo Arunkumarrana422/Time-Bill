@@ -36,6 +36,7 @@ fun AddCustomerScreen(
 ) {
     BackHandler { onBack() }
 
+    val customers by repository.observeCustomers(currentUserId).collectAsState(initial = repository.getCachedCustomers(currentUserId) ?: emptyList())
     val context = LocalContext.current
     var name by remember { mutableStateOf("") }
     var mobile by remember { mutableStateOf("") }
@@ -46,29 +47,41 @@ fun AddCustomerScreen(
 
     val scope = rememberCoroutineScope()
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        topBar = {
-            TopAppBar(
-                title = { Text("Add Customer", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+    val topBarContent: @Composable () -> Unit = {
+        TopAppBar(
+            title = { Text("Add Customer", fontWeight = FontWeight.Bold) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
+        )
+    }
+
+    val isTopBarHoisted = com.example.ui.navigation.RegisterStationaryTopBar(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        content = topBarContent
+    )
+
+    Scaffold(
+        containerColor = if (isTopBarHoisted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
+        contentWindowInsets = if (isTopBarHoisted) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        topBar = {
+            if (!isTopBarHoisted) {
+                topBarContent()
+            }
         }
     ) { padding ->
         Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (isTopBarHoisted) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             Column(
@@ -83,16 +96,16 @@ fun AddCustomerScreen(
             val isDark = androidx.compose.foundation.isSystemInDarkTheme()
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
                 ),
-                border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 2.dp)
+                border = androidx.compose.foundation.BorderStroke(0.8.dp, if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else androidx.compose.ui.graphics.Color.LightGray.copy(alpha = 0.5f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text("Customer Information", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
@@ -107,11 +120,6 @@ fun AddCustomerScreen(
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                         singleLine = true,
                         isError = isNameError,
-                        supportingText = {
-                            if (isNameError) {
-                                Text("Customer name is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                            }
-                        },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -129,11 +137,6 @@ fun AddCustomerScreen(
                         leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                         singleLine = true,
                         isError = isMobileError,
-                        supportingText = {
-                            if (isMobileError) {
-                                Text("Mobile number must be 10 digits (${mobile.length}/10)", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                            }
-                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -186,7 +189,13 @@ fun AddCustomerScreen(
                     isSaving = true
                     scope.launch {
                         val trimmedName = name.trim()
-                        val customerId = "cust_${System.currentTimeMillis()}"
+                        val isDuplicate = repository.isCustomerNameDuplicate(currentUserId, trimmedName)
+                        if (isDuplicate) {
+                            errorMessage = "A customer with this name already exists! Please use a different name."
+                            isSaving = false
+                            return@launch
+                        }
+                        val customerId = com.example.ui.util.BackendIdGenerator.generateCustomerId(trimmedName, mobile.trim())
                         val newCustomer = Customer(
                             customerId = customerId,
                             userId = currentUserId,
@@ -201,8 +210,13 @@ fun AddCustomerScreen(
                             pendingAmount = 0.0,
                             updatedAt = System.currentTimeMillis()
                         )
-                        repository.saveCustomer(newCustomer)
-                        Toast.makeText(context, "Add New customer", Toast.LENGTH_SHORT).show()
+                        val success = repository.saveCustomer(newCustomer)
+                        if (!success) {
+                            errorMessage = "A customer with this name already exists!"
+                            isSaving = false
+                            return@launch
+                        }
+                        com.example.ui.components.ToastManager.showSuccess(context, "Add New customer")
                         isSaving = false
                         onBack()
                     }
@@ -211,7 +225,7 @@ fun AddCustomerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
-                shape = RoundedCornerShape(14.dp)
+                shape = androidx.compose.foundation.shape.CircleShape
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(modifier = Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary)

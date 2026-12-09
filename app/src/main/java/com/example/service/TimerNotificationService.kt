@@ -45,8 +45,16 @@ class TimerNotificationService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START, ACTION_UPDATE, null -> {
-                startForeground(NOTIFICATION_ID, buildNotification())
-                startPeriodicUpdates()
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(NOTIFICATION_ID, buildNotification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                    } else {
+                        startForeground(NOTIFICATION_ID, buildNotification())
+                    }
+                    startPeriodicUpdates()
+                } catch (e: Exception) {
+                    android.util.Log.e("TimerNotificationService", "Failed to start foreground service: ${e.message}", e)
+                }
             }
         }
         return START_STICKY

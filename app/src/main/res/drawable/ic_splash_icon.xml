@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_launcher_background" />
+    <item
+        android:width="98dp"
+        android:height="98dp"
+        android:drawable="@drawable/ic_timebill_logo"
+        android:gravity="center" />
+</layer-list>

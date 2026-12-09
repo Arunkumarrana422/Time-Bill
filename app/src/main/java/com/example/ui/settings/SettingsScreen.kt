@@ -1,6 +1,7 @@
 package com.example.ui.settings
 
 import android.content.Context
+import com.example.R
 import com.example.ui.util.formatIndianCurrency
 import android.graphics.Bitmap
 import android.net.Uri
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -38,7 +40,9 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.model.UserProfile
 import com.example.data.repository.TimeBillRepository
+import com.example.ui.components.UserAvatar
 import com.example.ui.navigation.Screen
+import com.example.ui.util.BackendIdGenerator
 import com.example.ui.util.ImageUtils
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -47,25 +51,13 @@ import com.google.firebase.auth.userProfileChangeRequest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-private fun deriveNameFromEmail(email: String?): String {
-    if (email.isNullOrBlank()) return "Owner"
-    val prefix = email.substringBefore("@")
-    val cleaned = prefix.filter { it.isLetter() || it == '.' || it == '_' }.replace(".", " ").replace("_", " ").trim()
-    return if (cleaned.isNotBlank()) {
-        cleaned.split(" ").joinToString(" ") { word ->
-            word.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-        }
-    } else {
-        "Owner"
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     currentUserId: String,
     repository: TimeBillRepository,
     showBottomBar: Boolean = true,
+    showTopBar: Boolean = true,
     onNavigate: (String) -> Unit,
     onSignOut: () -> Unit,
     onBack: () -> Unit
@@ -73,7 +65,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val auth = Firebase.auth
     val scope = rememberCoroutineScope()
-    val userProfileState = repository.observeUserProfile(currentUserId).collectAsState(initial = null)
+    val userProfileState = repository.observeUserProfile(currentUserId).collectAsState(initial = repository.getCachedUserProfile(currentUserId))
     val observedProfile = userProfileState.value
 
     var localProfileOverride by remember { mutableStateOf<UserProfile?>(null) }
@@ -84,6 +76,7 @@ fun SettingsScreen(
     var eraseConfirmationText by remember { mutableStateOf("") }
     var isErasingData by remember { mutableStateOf(false) }
     var showEditProfileDialog by remember { mutableStateOf(false) }
+    var showPhotoOptionsDialog by remember { mutableStateOf(false) }
     var isPhotoLoading by remember { mutableStateOf(false) }
 
     var editName by remember { mutableStateOf("") }
@@ -125,52 +118,61 @@ fun SettingsScreen(
                     )
                     localProfileOverride = updatedProfile
                     repository.saveUserProfile(updatedProfile)
-                    Toast.makeText(context, "Photo updated successfully!", Toast.LENGTH_SHORT).show()
+                    com.example.ui.components.ToastManager.showSuccess(context, "Photo updated successfully!")
                 }
                 isPhotoLoading = false
             }
         }
     }
 
+    val displayEmail = auth.currentUser?.email?.trim().orEmpty().ifBlank { "Not set" }
+
+    val activePhotoUri = remember(userProfile?.profilePhotoUri, auth.currentUser?.photoUrl) {
+        userProfile?.profilePhotoUri?.takeIf { it.isNotBlank() }
+            ?: auth.currentUser?.photoUrl?.toString()?.takeIf { it.isNotBlank() }
+    }
+
     // Decode Base64 bitmap instantly if available
-    val decodedBitmap by remember(userProfile?.profilePhotoUri) {
+    val decodedBitmap by remember(activePhotoUri) {
         derivedStateOf {
-            val photo = userProfile?.profilePhotoUri
+            val photo = activePhotoUri
             if (!photo.isNullOrEmpty()) {
                 ImageUtils.base64ToBitmap(photo)
             } else null
         }
     }
 
-    val inferredName = remember(userProfile, auth.currentUser) {
+    val inferredName = remember(userProfile?.name, auth.currentUser?.displayName, displayEmail) {
         userProfile?.name?.takeIf { it.isNotBlank() && it != "Owner" }
-            ?: auth.currentUser?.displayName?.takeIf { it.isNotBlank() }
-            ?: deriveNameFromEmail(auth.currentUser?.email)
+            ?: auth.currentUser?.displayName?.takeIf { it.isNotBlank() && it != "Owner" }
+            ?: BackendIdGenerator.deriveNameFromEmail(displayEmail.takeIf { it != "Not set" })
     }
 
-    val inferredBusiness = remember(userProfile, inferredName) {
-        userProfile?.businessName?.takeIf { it.isNotBlank() && it != "My Business" }
-            ?: if (inferredName.isNotBlank() && inferredName != "Owner") "$inferredName Farm & Machinery Services" else "My Business"
+    val displayBusiness = remember(userProfile) {
+        userProfile?.businessName?.takeIf { 
+            it.isNotBlank() && it != "My Business" && !it.endsWith("Farm & Machinery Services") 
+        } ?: "Not set"
     }
-
-    val displayEmail = auth.currentUser?.email ?: "Not set"
     val displayMobile = userProfile?.mobile?.takeIf { it.isNotBlank() } ?: auth.currentUser?.phoneNumber?.takeIf { it.isNotBlank() } ?: "Not set"
     val displayAddress = userProfile?.address?.takeIf { it.isNotBlank() } ?: "Not set"
     val displayService = userProfile?.defaultService?.takeIf { it.isNotBlank() } ?: "Tractor Ploughing"
     val displayRate = "₹${formatIndianCurrency(userProfile?.defaultRate ?: 1000.0)}/hr"
 
-    val isProfileIncomplete = (userProfile?.mobile.isNullOrBlank() || userProfile?.address.isNullOrBlank() || userProfile?.name.isNullOrBlank() || userProfile?.name == "Owner")
+    val isProfileIncomplete = (userProfile?.mobile.isNullOrBlank() || userProfile?.address.isNullOrBlank() || userProfile?.name.isNullOrBlank() || userProfile?.name == "Owner" || displayBusiness == "Not set")
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        containerColor = if (showTopBar) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = if (showTopBar) ScaffoldDefaults.contentWindowInsets else WindowInsets(0, 0, 0, 0),
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("Account & Profile", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            if (showTopBar) {
+                CenterAlignedTopAppBar(
+                    title = { Text("Account & Profile", fontWeight = FontWeight.Bold) },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 )
-            )
+            }
         },
         bottomBar = {
             if (showBottomBar) {
@@ -180,31 +182,31 @@ fun SettingsScreen(
                 ) {
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                        label = { Text("Home") },
+                        label = { Text("Home", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Dashboard.route) }
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Work, contentDescription = null) },
-                        label = { Text("Jobs") },
+                        label = { Text("Jobs", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Jobs.route) }
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.People, contentDescription = null) },
-                        label = { Text("Customers") },
+                        label = { Text("Customers", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Customers.route) }
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
-                        label = { Text("Reports") },
+                        label = { Text("Reports", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Reports.route) }
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                        label = { Text("Settings") },
+                        label = { Text("Settings", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = true,
                         onClick = {}
                     )
@@ -216,7 +218,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (showTopBar) RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp) else RoundedCornerShape(0.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             Column(
@@ -250,15 +252,15 @@ fun SettingsScreen(
                         Button(
                             onClick = {
                                 editName = inferredName
-                                editBusinessName = inferredBusiness
+                                editBusinessName = userProfile?.businessName?.takeIf { it != "My Business" && !it.endsWith("Farm & Machinery Services") } ?: ""
                                 editMobile = userProfile?.mobile ?: ""
                                 editAddress = userProfile?.address ?: ""
                                 editDefaultService = userProfile?.defaultService ?: "Tractor Ploughing"
                                 editDefaultRate = (userProfile?.defaultRate ?: 1000.0).toInt().toString()
                                 showEditProfileDialog = true
                             },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                         ) {
                             Text("Setup Now", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
@@ -266,193 +268,152 @@ fun SettingsScreen(
                 }
             }
 
-            // User Profile Card with Material 3 elevated shadow
-            val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-            val profileCardShape = RoundedCornerShape(18.dp)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = profileCardShape,
-                colors = CardDefaults.cardColors(
-                    containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
-                ),
-                border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 4.dp, pressedElevation = 7.dp)
+            // User Profile Section without Card shadow
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp).fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Business Profile", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        TextButton(
-                            onClick = {
-                                editName = inferredName
-                                editBusinessName = inferredBusiness
-                                editMobile = userProfile?.mobile ?: ""
-                                editAddress = userProfile?.address ?: ""
-                                editDefaultService = userProfile?.defaultService ?: "Tractor Ploughing"
-                                editDefaultRate = (userProfile?.defaultRate ?: 1000.0).toInt().toString()
-                                showEditProfileDialog = true
-                            }
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Edit Profile")
+                    Text("Business Profile", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    TextButton(
+                        onClick = {
+                            editName = inferredName
+                            editBusinessName = userProfile?.businessName?.takeIf { it != "My Business" && !it.endsWith("Farm & Machinery Services") } ?: ""
+                            editMobile = userProfile?.mobile ?: ""
+                            editAddress = userProfile?.address ?: ""
+                            editDefaultService = userProfile?.defaultService ?: "Tractor Ploughing"
+                            editDefaultRate = (userProfile?.defaultRate ?: 1000.0).toInt().toString()
+                            showEditProfileDialog = true
                         }
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Edit Profile")
                     }
+                }
 
-                    // Profile Photo Circle with Camera Badge
-                    Box(
-                        modifier = Modifier
-                            .size(112.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        // Main Circular Avatar
-                        Box(
-                            modifier = Modifier
-                                .size(100.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .clickable {
-                                    photoPickerLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                    )
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (decodedBitmap != null) {
-                                Image(
-                                    bitmap = decodedBitmap!!.asImageBitmap(),
-                                    contentDescription = "Profile Photo",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else if (!userProfile?.profilePhotoUri.isNullOrEmpty()) {
-                                AsyncImage(
-                                    model = userProfile?.profilePhotoUri,
-                                    contentDescription = "Profile Photo",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop,
-                                    onLoading = { isPhotoLoading = true },
-                                    onSuccess = { isPhotoLoading = false },
-                                    onError = { isPhotoLoading = false }
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Person,
-                                    contentDescription = "Profile Icon",
-                                    modifier = Modifier.size(54.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-
-                            if (isPhotoLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(32.dp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    strokeWidth = 3.dp
-                                )
-                            }
+                // Profile Photo Circle with Camera Badge
+                Box(
+                    modifier = Modifier.size(96.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    UserAvatar(
+                        photoUri = activePhotoUri,
+                        name = inferredName,
+                        email = displayEmail,
+                        size = 86.dp,
+                        borderColor = MaterialTheme.colorScheme.primary,
+                        borderWidth = 2.5.dp,
+                        onClick = {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
                         }
+                    )
 
-                        // Bottom-Right Camera Icon Badge (Fully round, elevated, never cut off)
-                        Surface(
-                            shape = CircleShape,
+                    if (isPhotoLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(32.dp),
                             color = MaterialTheme.colorScheme.primary,
-                            shadowElevation = 4.dp,
-                            border = androidx.compose.foundation.BorderStroke(2.5.dp, MaterialTheme.colorScheme.surface),
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(36.dp)
-                                .clickable {
-                                    photoPickerLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                    )
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.CameraAlt,
-                                    contentDescription = "Change Photo",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimary
-                                )
-                            }
-                        }
+                            strokeWidth = 3.dp
+                        )
                     }
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    // Bottom-Right Camera Icon Badge
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        shadowElevation = 0.dp,
+                        border = androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(32.dp)
+                            .clickable {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
                     ) {
-                        ProfileInfoRow(label = "Owner Name", value = inferredName)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        ProfileInfoRow(label = "Business Name", value = inferredBusiness)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        ProfileInfoRow(label = "Email Address", value = displayEmail)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        ProfileInfoRow(
-                            label = "Mobile Number",
-                            value = displayMobile,
-                            valueColor = if (displayMobile == "Not set") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        ProfileInfoRow(
-                            label = "Village / Location",
-                            value = displayAddress,
-                            valueColor = if (displayAddress == "Not set") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        ProfileInfoRow(label = "Default Hourly Rate", value = displayRate)
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.CameraAlt,
+                                contentDescription = "Change Photo",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
                     }
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ProfileInfoRow(label = "Owner Name", value = inferredName)
+                    HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                    ProfileInfoRow(
+                        label = "Business Name",
+                        value = displayBusiness,
+                        valueColor = if (displayBusiness == "Not set") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                    )
+                    HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                    ProfileInfoRow(label = "Email Address", value = displayEmail)
+                    HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                    ProfileInfoRow(
+                        label = "Mobile Number",
+                        value = displayMobile,
+                        valueColor = if (displayMobile == "Not set") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                    )
+                    HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                    ProfileInfoRow(
+                        label = "Village / Location",
+                        value = displayAddress,
+                        valueColor = if (displayAddress == "Not set") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                    )
+                    HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                    ProfileInfoRow(label = "Default Hourly Rate", value = displayRate)
                 }
             }
 
-            // Quick App Management Cards with Material 3 elevated shadow
-            val manageCardShape = RoundedCornerShape(18.dp)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = manageCardShape,
-                colors = CardDefaults.cardColors(
-                    containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
-                ),
-                border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 4.dp, pressedElevation = 7.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Business Management", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    
-                    SettingsActionItem(
-                        icon = Icons.Default.Build,
-                        title = "Services & Hourly Rates",
-                        subtitle = "Configure machinery & billing rates",
-                        onClick = { onNavigate(Screen.Services.route) }
-                    )
-                    SettingsActionItem(
-                        icon = Icons.Default.Receipt,
-                        title = "Expenses Manager",
-                        subtitle = "Track diesel, repair & maintenance",
-                        onClick = { onNavigate(Screen.Expenses.route) }
-                    )
-                    SettingsActionItem(
-                        icon = Icons.Default.Assessment,
-                        title = "Reports & Profit Analytics",
-                        subtitle = "View earnings, received & pending dues",
-                        onClick = { onNavigate(Screen.Reports.route) }
-                    )
-                    SettingsActionItem(
-                        icon = Icons.Default.Lock,
-                        title = "Update Password",
-                        subtitle = "Change your account password securely",
-                        onClick = { onNavigate(Screen.UpdatePassword.route) }
-                    )
-                }
+            HorizontalDivider(thickness = 1.dp, color = Color.LightGray.copy(alpha = 0.6f))
+
+            // Quick App Management List without Card or shadow
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Business Management", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(modifier = Modifier.height(4.dp))
+
+                SettingsActionItem(
+                    icon = Icons.Default.Build,
+                    title = "Services & Hourly Rates",
+                    subtitle = "Configure machinery & billing rates",
+                    onClick = { onNavigate(Screen.Services.route) }
+                )
+                HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                SettingsActionItem(
+                    icon = Icons.Default.Receipt,
+                    title = "Expenses Manager",
+                    subtitle = "Track diesel, repair & maintenance",
+                    onClick = { onNavigate(Screen.Expenses.route) }
+                )
+                HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                SettingsActionItem(
+                    icon = Icons.Default.Assessment,
+                    title = "Reports & Profit Analytics",
+                    subtitle = "View earnings, received & pending dues",
+                    onClick = { onNavigate(Screen.Reports.route) }
+                )
+                HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                SettingsActionItem(
+                    icon = Icons.Default.Lock,
+                    title = "Update Password",
+                    subtitle = "Change your account password securely",
+                    onClick = { onNavigate(Screen.UpdatePassword.route) }
+                )
             }
 
 
@@ -468,7 +429,7 @@ fun SettingsScreen(
                 // Clean Outlined Logout Button (Border Only)
                 OutlinedButton(
                     onClick = { showLogoutDialog = true },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
                     border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.error),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
@@ -501,7 +462,7 @@ fun SettingsScreen(
                         eraseConfirmationText = ""
                         showEraseDataDialog = true
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
                     border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.error),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = MaterialTheme.colorScheme.error
@@ -534,6 +495,170 @@ fun SettingsScreen(
         }
     }
 
+    // Photo Options Dialog: Gallery Picker, Preset Avatars, Remove
+    if (showPhotoOptionsDialog) {
+        val presetList = listOf(
+            Triple("Farmer", "AG", 0xFF2E7D32.toInt()),
+            Triple("Tractor", "TR", 0xFF1B5E20.toInt()),
+            Triple("Business", "BP", 0xFF1565C0.toInt()),
+            Triple("Contractor", "CO", 0xFFE65100.toInt()),
+            Triple("Technician", "TC", 0xFF00695C.toInt()),
+            Triple("Leader", "ST", 0xFF6A1B9A.toInt())
+        )
+
+        AlertDialog(
+            onDismissRequest = { showPhotoOptionsDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CameraAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Profile Photo", fontWeight = FontWeight.Bold)
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(
+                        "Upload from device or choose a custom preset avatar:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    // Option 1: Gallery Picker Button
+                    OutlinedButton(
+                        onClick = {
+                            showPhotoOptionsDialog = false
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = CircleShape
+                    ) {
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Choose from Gallery")
+                    }
+
+                    Text(
+                        "Or Choose a Preset Avatar:",
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    // Preset Avatars Grid
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        presetList.take(3).forEach { (label, initials, colorInt) ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        val base64 = ImageUtils.generatePresetAvatarBase64(initials, colorInt)
+                                        if (base64.isNotEmpty()) {
+                                            val current = userProfile ?: UserProfile(userId = currentUserId)
+                                            val updated = current.copy(userId = currentUserId, profilePhotoUri = base64)
+                                            localProfileOverride = updated
+                                            scope.launch {
+                                                repository.saveUserProfile(updated)
+                                            }
+                                            com.example.ui.components.ToastManager.showSuccess(context, "Avatar updated successfully!")
+                                            showPhotoOptionsDialog = false
+                                        }
+                                    }
+                                    .padding(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(colorInt)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(label, fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        presetList.drop(3).take(3).forEach { (label, initials, colorInt) ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        val base64 = ImageUtils.generatePresetAvatarBase64(initials, colorInt)
+                                        if (base64.isNotEmpty()) {
+                                            val current = userProfile ?: UserProfile(userId = currentUserId)
+                                            val updated = current.copy(userId = currentUserId, profilePhotoUri = base64)
+                                            localProfileOverride = updated
+                                            scope.launch {
+                                                repository.saveUserProfile(updated)
+                                            }
+                                            com.example.ui.components.ToastManager.showSuccess(context, "Avatar updated successfully!")
+                                            showPhotoOptionsDialog = false
+                                        }
+                                    }
+                                    .padding(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(colorInt)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(initials, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(label, fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+
+                    if (!activePhotoUri.isNullOrEmpty()) {
+                        TextButton(
+                            onClick = {
+                                val current = userProfile ?: UserProfile(userId = currentUserId)
+                                val updated = current.copy(userId = currentUserId, profilePhotoUri = "")
+                                localProfileOverride = updated
+                                scope.launch {
+                                    repository.saveUserProfile(updated)
+                                }
+                                com.example.ui.components.ToastManager.showSuccess(context, "Photo removed. Initials avatar active.")
+                                showPhotoOptionsDialog = false
+                            },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Remove Photo (Use Initials)")
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showPhotoOptionsDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
     // Edit Profile Dialog
     if (showEditProfileDialog) {
         val isNameError = editProfileError != null && editName.isBlank()
@@ -549,7 +674,7 @@ fun SettingsScreen(
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     OutlinedTextField(
                         value = editName,
@@ -560,11 +685,6 @@ fun SettingsScreen(
                         label = { Text("Owner / Full Name *") },
                         singleLine = true,
                         isError = isNameError,
-                        supportingText = {
-                            if (isNameError) {
-                                Text("Owner name is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                            }
-                        },
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -577,11 +697,6 @@ fun SettingsScreen(
                         label = { Text("Business Name *") },
                         singleLine = true,
                         isError = isBusinessError,
-                        supportingText = {
-                            if (isBusinessError) {
-                                Text("Business name is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                            }
-                        },
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -595,12 +710,6 @@ fun SettingsScreen(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         isError = isMobileError,
-                        supportingText = {
-                            if (isMobileError) {
-                                val err = if (editMobile.isBlank()) "Mobile number is required *" else "Mobile number must be 10 digits (${editMobile.length}/10)"
-                                Text(err, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                            }
-                        },
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -634,7 +743,7 @@ fun SettingsScreen(
                 Button(
                     onClick = {
                         val finalName = editName.trim().ifBlank { inferredName }
-                        val finalBusiness = editBusinessName.trim().ifBlank { inferredBusiness }
+                        val finalBusiness = editBusinessName.trim()
                         val finalMobile = editMobile.trim()
 
                         if (finalName.isBlank()) {
@@ -682,12 +791,13 @@ fun SettingsScreen(
                                 // ignore
                             }
                             repository.saveUserProfile(updated)
-                            Toast.makeText(context, "Profile updated successfully!", Toast.LENGTH_SHORT).show()
+                            com.example.ui.components.ToastManager.showSuccess(context, "Profile updated successfully!")
                             isSavingProfile = false
                             showEditProfileDialog = false
                         }
                     },
-                    enabled = !isSavingProfile
+                    enabled = !isSavingProfile,
+                    shape = CircleShape
                 ) {
                     if (isSavingProfile) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
@@ -697,10 +807,13 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { 
-                    showEditProfileDialog = false 
-                    editProfileError = null
-                }) {
+                TextButton(
+                    onClick = { 
+                        showEditProfileDialog = false 
+                        editProfileError = null
+                    },
+                    shape = CircleShape
+                ) {
                     Text("Cancel")
                 }
             }
@@ -719,13 +832,17 @@ fun SettingsScreen(
                         auth.signOut()
                         onSignOut()
                     },
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
                     Text("Logout")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) {
+                TextButton(
+                    onClick = { showLogoutDialog = false },
+                    shape = CircleShape
+                ) {
                     Text("Cancel")
                 }
             }
@@ -866,25 +983,24 @@ fun SettingsScreen(
                             isErasingData = true
                             try {
                                 repository.eraseAllUserDataExceptProfile(currentUserId)
-                                Toast.makeText(
+                                com.example.ui.components.ToastManager.showSuccess(
                                     context,
-                                    "All data has been erased successfully! Profile kept safe.",
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                    "All data has been erased successfully! Profile kept safe."
+                                )
                                 showEraseDataDialog = false
                                 eraseConfirmationText = ""
                             } catch (e: Exception) {
-                                Toast.makeText(
+                                com.example.ui.components.ToastManager.showError(
                                     context,
-                                    "Error erasing data: ${e.localizedMessage}",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                    "Error erasing data: ${e.localizedMessage}"
+                                )
                             } finally {
                                 isErasingData = false
                             }
                         }
                     },
                     enabled = isConfirmed && !isErasingData,
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.testTag("confirm_erase_button")
                 ) {
@@ -905,7 +1021,8 @@ fun SettingsScreen(
                         showEraseDataDialog = false
                         eraseConfirmationText = ""
                     },
-                    enabled = !isErasingData
+                    enabled = !isErasingData,
+                    shape = CircleShape
                 ) {
                     Text("Cancel")
                 }

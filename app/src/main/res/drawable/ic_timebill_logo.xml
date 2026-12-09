@@ -1,0 +1,368 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer Golden Bezel Ring -->
+    <path
+        android:pathData="M54,4 A50,50 0 1,1 53.99,4 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="18"
+                android:startY="10"
+                android:endX="90"
+                android:endY="98"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FFF59D" />
+                <item android:offset="0.35" android:color="#FFB300" />
+                <item android:offset="0.7" android:color="#F57C00" />
+                <item android:offset="1.0" android:color="#FFB300" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Inner Deep Royal Navy Emblem Background -->
+    <path
+        android:pathData="M54,8.5 A45.5,45.5 0 1,1 53.99,8.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="25"
+                android:startY="15"
+                android:endX="85"
+                android:endY="93"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#0F296B" />
+                <item android:offset="0.55" android:color="#0A1B4E" />
+                <item android:offset="1.0" android:color="#061030" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle Glowing Inner Chronometer Track Ring -->
+    <path
+        android:strokeColor="#3364B5F6"
+        android:strokeWidth="1.2"
+        android:fillColor="#00000000"
+        android:pathData="M54,13 A41,41 0 1,1 53.99,13 Z" />
+
+    <!-- Stopwatch / Timer Precision Dial Ticks along Top Arc -->
+    <path
+        android:strokeColor="#FFD54F"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M54,11 L54,15.5 M75.5,16.8 L73.2,20.6 M91.2,32.5 L87.4,34.8 M32.5,16.8 L34.8,20.6 M16.8,32.5 L20.6,34.8" />
+
+    <!-- Secondary Fine Timer Ticks -->
+    <path
+        android:strokeColor="#8090CAF9"
+        android:strokeWidth="1.3"
+        android:strokeLineCap="round"
+        android:pathData="M65,12.5 L64,15.5 M84.5,23.5 L82,26 M43,12.5 L44,15.5 M23.5,23.5 L26,26" />
+
+    <!-- Dynamic Active Timer Progress Arc (Top-Left to Top-Right, Emerald to Cyan) -->
+    <path
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M21,36 A37.5,37.5 0 0,1 87,36">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="21"
+                android:startY="36"
+                android:endX="87"
+                android:endY="36"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#00E676" />
+                <item android:offset="0.5" android:color="#29B6F6" />
+                <item android:offset="1.0" android:color="#FFD54F" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Background Sunburst / Golden Horizon Glow Behind Tractor -->
+    <path
+        android:pathData="M24,66 A30,26 0 0,1 84,66 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="38"
+                android:endX="54"
+                android:endY="68"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#40FFB300" />
+                <item android:offset="1.0" android:color="#05FFB300" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- ================= MODERN HEAVY-DUTY TRACTOR ================= -->
+
+    <!-- Exhaust Stack Pipe (Dark Metallic + Chrome Tip) -->
+    <path
+        android:fillColor="#90A4AE"
+        android:pathData="M67.5,27 L71,27 L71,44 L67.5,44 Z" />
+    <path
+        android:fillColor="#CFD8DC"
+        android:pathData="M67.5,27 C67.5,24.5 69.5,23 72.5,22.5 L73,25 C71,25.5 70.5,26.2 70.5,27.5 Z" />
+    <!-- Muffler Guard -->
+    <path
+        android:fillColor="#37474F"
+        android:pathData="M66.8,31 L71.7,31 C72.2,31 72.5,31.4 72.5,32 L72.5,40 C72.5,40.6 72.2,41 71.7,41 L66.8,41 C66.3,41 66,40.6 66,40 L66,32 C66,31.4 66.3,31 66.8,31 Z" />
+
+    <!-- Tractor Cabin Frame & Pillars -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M31,27 L55,27 L60,46 L29,46 Z" />
+
+    <!-- Cabin Tinted Panoramic Glass Window -->
+    <path
+        android:pathData="M33.5,29.5 L53,29.5 L57.2,44.5 L31.8,44.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="33"
+                android:startY="29"
+                android:endX="56"
+                android:endY="45"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#B3E5FC" />
+                <item android:offset="0.5" android:color="#4FC3F7" />
+                <item android:offset="1.0" android:color="#0288D1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Cabin Glass Diagonal Reflection Glint -->
+    <path
+        android:fillColor="#66FFFFFF"
+        android:pathData="M36,29.5 L41,29.5 L36,44.5 L32.5,44.5 Z" />
+
+    <!-- Cabin Center Pillar & Steering Wheel Silhouette -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M43,29.5 L45.2,29.5 L46.5,44.5 L44.3,44.5 Z" />
+    <path
+        android:strokeColor="#1E293B"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M48,43 L51.5,38.5 M49.5,37 L53.5,40" />
+
+    <!-- Cabin Aerodynamic Roof Canopy (Vibrant Red-Orange / Gold Accent) -->
+    <path
+        android:pathData="M28.5,24.5 L56.5,24.5 C58.2,24.5 59.5,25.8 59.5,27.5 L59.5,28.5 L27.5,28.5 L27.5,25.5 C27.5,24.9 28,24.5 28.5,24.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="28"
+                android:startY="24"
+                android:endX="59"
+                android:endY="29"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF5252" />
+                <item android:offset="0.5" android:color="#E53935" />
+                <item android:offset="1.0" android:color="#B71C1C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Roof Beacon / Work Light -->
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M54,22.5 L57,22.5 C57.6,22.5 58,23 58,23.5 L58,24.5 L53,24.5 L53,23.5 C53,23 53.4,22.5 54,22.5 Z" />
+
+    <!-- Tractor Engine Dark Chassis Underbody -->
+    <path
+        android:fillColor="#263238"
+        android:pathData="M34,53 L83,53 L81,62 L34,62 Z" />
+
+    <!-- Tractor Main Hood / Bonnet (Sleek Slanted Power Design) -->
+    <path
+        android:pathData="M54,41 L82,42.5 C85.5,42.7 88,45.5 87.5,49 L86,56.5 L52,56.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="52"
+                android:startY="41"
+                android:endX="88"
+                android:endY="56"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF5252" />
+                <item android:offset="0.45" android:color="#E53935" />
+                <item android:offset="1.0" android:color="#C62828" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Hood Chrome & Gold Racing Stripe -->
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M55,47.5 L86.8,48.5 L86.4,50.8 L54.5,50 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M55,46.3 L86.9,47.3 L86.8,48.3 L54.8,47.3 Z" />
+
+    <!-- Front Dark Mesh Grille & Glowing LED Headlight -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M83.5,44 L87,44.5 L85.5,55.5 L82,55.5 Z" />
+    <path
+        android:fillColor="#FFF59D"
+        android:pathData="M83.5,45.2 L86.8,45.6 L86.4,48.2 L83.1,47.8 Z" />
+
+    <!-- Rear Wheel Heavy Fender / Mudguard -->
+    <path
+        android:pathData="M15,49 C18,38.5 27.5,33 38,34 C46.5,34.8 53.5,40.5 56,48.5 L51.5,50.5 C49.2,44 43.8,39.5 37,39 C29,38.3 22,42.8 19.5,50.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="15"
+                android:startY="34"
+                android:endX="56"
+                android:endY="50"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#E53935" />
+                <item android:offset="1.0" android:color="#B71C1C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- ================= REAR LARGE WHEEL (STOPWATCH / TIMER HUB) ================= -->
+
+    <!-- Outer Heavy Tire Rubber Circle -->
+    <path
+        android:fillColor="#1A2332"
+        android:pathData="M35,38 A19.5,19.5 0 1,1 34.99,38 Z" />
+
+    <!-- Tire Deep Lug Tread Notches (Outer Ring Accent) -->
+    <path
+        android:strokeColor="#37474F"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M35,39.2 A18.3,18.3 0 1,1 34.99,39.2 Z" />
+    <path
+        android:strokeColor="#0F172A"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="butt"
+        android:pathData="M35,37.5 L35,40.5 M44,40 L42.5,42.5 M51,46.5 L48.5,48 M54,56.5 L51,56.5 M51,66.5 L48.5,65 M44,73.5 L42.5,71 M35,76.5 L35,73.5 M26,73.5 L27.5,71 M19,66.5 L21.5,65 M16,56.5 L19,56.5 M19,46.5 L21.5,48 M26,40 L27.5,42.5" />
+
+    <!-- Golden Alloy Wheel Rim Ring -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M35,43 A14.5,14.5 0 1,1 34.99,43 Z" />
+
+    <!-- Crisp White Stopwatch / Clock Dial Face inside Rear Wheel -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M35,45.2 A12.3,12.3 0 1,1 34.99,45.2 Z" />
+
+    <!-- Clock Face Hour Markers -->
+    <path
+        android:strokeColor="#0D47A1"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M35,46.8 L35,48.6 M45.7,57.5 L43.9,57.5 M35,68.2 L35,66.4 M24.3,57.5 L26.1,57.5 M42.5,50 L41.3,51.2 M42.5,65 L41.3,63.8 M27.5,65 L28.7,63.8 M27.5,50 L28.7,51.2" />
+
+    <!-- Clock Hands inside Rear Wheel (Precision Work Timer) -->
+    <path
+        android:strokeColor="#D32F2F"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M35,57.5 L35,50" />
+    <path
+        android:strokeColor="#0D47A1"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M35,57.5 L41.5,60.5" />
+    <!-- Center Pivot Cap -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M35,55.5 A2,2 0 1,1 34.99,55.5 Z" />
+
+    <!-- ================= FRONT TRACTOR WHEEL ================= -->
+
+    <!-- Front Tire Outer Rubber -->
+    <path
+        android:fillColor="#1A2332"
+        android:pathData="M75,52 A12.5,12.5 0 1,1 74.99,52 Z" />
+    <path
+        android:strokeColor="#37474F"
+        android:strokeWidth="2"
+        android:fillColor="#00000000"
+        android:pathData="M75,53.2 A11.3,11.3 0 1,1 74.99,53.2 Z" />
+    <!-- Front Tire Treads -->
+    <path
+        android:strokeColor="#0F172A"
+        android:strokeWidth="1.8"
+        android:pathData="M75,51.5 L75,54 M83,55 L81,57 M87,63.5 L84.5,63.5 M83,72 L81,70 M75,76 L75,73.5 M67,72 L69,70 M63,63.5 L65.5,63.5 M67,55 L69,57" />
+
+    <!-- Front Wheel Golden Rim -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M75,56.5 A8,8 0 1,1 74.99,56.5 Z" />
+    <!-- Front Wheel Inner Hub -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M75,59 A5.5,5.5 0 1,1 74.99,59 Z" />
+    <path
+        android:fillColor="#C62828"
+        android:pathData="M75,61.8 A2.7,2.7 0 1,1 74.99,61.8 Z" />
+
+    <!-- ================= BILLING & RUPEE BADGE + GROUND RIBBON ================= -->
+
+    <!-- Agricultural Field Curves / Green Ground Wave at Bottom -->
+    <path
+        android:pathData="M18,75 C36,71 72,71 90,75 C83,86.5 70,94 54,94 C38,94 25,86.5 18,75 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="72"
+                android:endX="54"
+                android:endY="94"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#00C853" />
+                <item android:offset="0.5" android:color="#2E7D32" />
+                <item android:offset="1.0" android:color="#1B5E20" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Stylized Plowed Furrow Lines on Green Field -->
+    <path
+        android:strokeColor="#66A5D6A7"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M24,78 Q40,74.5 54,75.5 M30,83.5 Q44,80 54,81 M84,78 Q68,74.5 54,75.5 M78,83.5 Q64,80 54,81" />
+
+    <!-- Billing Shield / Coin Emblem Centered in Lower Foreground -->
+    <!-- Outer White/Gold Shield Border -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,61 C62.284,61 69,67.716 69,76 C69,84.284 62.284,91 54,91 C45.716,91 39,84.284 39,76 C39,67.716 45.716,61 54,61 Z" />
+
+    <!-- Inner Rich Emerald Green Billing Coin -->
+    <path
+        android:pathData="M54,63.2 C61.069,63.2 66.8,68.931 66.8,76 C66.8,83.069 61.069,88.8 54,88.8 C46.931,88.8 41.2,83.069 41.2,76 C41.2,68.931 46.931,63.2 54,63.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="44"
+                android:startY="65"
+                android:endX="64"
+                android:endY="87"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#00E676" />
+                <item android:offset="0.5" android:color="#00C853" />
+                <item android:offset="1.0" android:color="#1B5E20" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bold Indian Rupee (₹) Symbol Inside Billing Badge -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M48.5,69.5 L59.5,69.5 M48.5,73.5 L59.5,73.5 M48.5,69.5 L54,69.5 C56.5,69.5 58,71 58,73.5 C58,76 56.2,77.5 53.5,77.5 L49.5,77.5 L57.5,84.2" />
+
+</vector>

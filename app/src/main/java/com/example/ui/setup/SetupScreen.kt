@@ -50,7 +50,7 @@ fun SetupScreen(
     }
     var address by remember(initialProfile) { mutableStateOf(initialProfile?.address ?: "") }
     var currency by remember(initialProfile) { mutableStateOf(initialProfile?.currency ?: "₹") }
-    var defaultRate by remember { mutableStateOf(initialProfile?.defaultRate?.toInt()?.toString() ?: "500") }
+    var defaultRate by remember { mutableStateOf(initialProfile?.defaultRate?.toInt()?.toString() ?: "1000") }
     var defaultService by remember { mutableStateOf(initialProfile?.defaultService ?: "Tractor Ploughing") }
     var invoicePrefix by remember { mutableStateOf(initialProfile?.invoicePrefix ?: "INV") }
     var paymentTerms by remember { mutableStateOf(initialProfile?.paymentTerms ?: "Due on receipt") }
@@ -121,16 +121,11 @@ fun SetupScreen(
                         },
                         label = { Text("Owner / User Name *") },
                         isError = isNameError,
-                        supportingText = {
-                            if (isNameError) {
-                                Text("Owner name is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                            }
-                        },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     val isBusinessError = setupErrorMessage != null && businessName.isBlank()
                     OutlinedTextField(
@@ -141,16 +136,11 @@ fun SetupScreen(
                         },
                         label = { Text("Business Name *") },
                         isError = isBusinessError,
-                        supportingText = {
-                            if (isBusinessError) {
-                                Text("Business name is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                            }
-                        },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     val isMobileError = (setupErrorMessage != null && (mobile.isBlank() || mobile.length != 10)) || (mobile.isNotEmpty() && mobile.length < 10)
                     OutlinedTextField(
@@ -163,17 +153,11 @@ fun SetupScreen(
                         label = { Text("Mobile Number *") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         isError = isMobileError,
-                        supportingText = {
-                            if (isMobileError) {
-                                val err = if (mobile.isBlank()) "Mobile number is required *" else "Mobile number must be 10 digits (${mobile.length}/10)"
-                                Text(err, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                            }
-                        },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     OutlinedTextField(
                         value = address,
@@ -183,7 +167,7 @@ fun SetupScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -206,7 +190,7 @@ fun SetupScreen(
                             shape = RoundedCornerShape(12.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     OutlinedTextField(
                         value = defaultService,
@@ -216,7 +200,7 @@ fun SetupScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -240,7 +224,7 @@ fun SetupScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     if (setupErrorMessage != null) {
                         Surface(
@@ -296,7 +280,7 @@ fun SetupScreen(
                         },
                         enabled = !isSaving,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = androidx.compose.foundation.shape.CircleShape
                     ) {
                         if (isSaving) {
                             CircularProgressIndicator(

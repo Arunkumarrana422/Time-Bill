@@ -4,11 +4,16 @@ import androidx.activity.compose.BackHandler
 import android.content.Intent
 import com.example.ui.util.formatIndianCurrency
 import com.example.ui.util.PdfInvoiceGenerator
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -24,6 +29,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,25 +54,30 @@ fun JobListScreen(
     currentUserId: String,
     repository: TimeBillRepository,
     showBottomBar: Boolean = true,
+    showTopBar: Boolean = true,
     onNavigate: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = emptyList())
+    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = repository.getCachedJobs(currentUserId))
+    val isDataLoaded = jobsState.value != null
     val scope = rememberCoroutineScope()
-    var filterStatus by remember { mutableStateOf("All") }
-    var searchQuery by remember { mutableStateOf("") }
+    var filterStatus by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("All") }
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var isRefreshing by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
-    var previousJobCount by remember { mutableIntStateOf(jobsState.value.size) }
-    LaunchedEffect(jobsState.value.size) {
-        if (jobsState.value.size > previousJobCount) {
-            listState.animateScrollToItem(0)
+    var previousJobCount by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(-1) }
+    LaunchedEffect(jobsState.value?.size) {
+        val loadedSize = jobsState.value?.size
+        if (loadedSize != null) {
+            if (previousJobCount != -1 && loadedSize > previousJobCount) {
+                listState.animateScrollToItem(0)
+            }
+            previousJobCount = loadedSize
         }
-        previousJobCount = jobsState.value.size
     }
 
-    val allJobs = jobsState.value
+    val allJobs = jobsState.value ?: emptyList()
     val pendingJobs = remember(allJobs) { allJobs.filter { it.pendingAmount > 0 } }
     val paidJobs = remember(allJobs) { allJobs.filter { it.pendingAmount <= 0 } }
 
@@ -92,15 +104,18 @@ fun JobListScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        containerColor = if (showTopBar) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = if (showTopBar) ScaffoldDefaults.contentWindowInsets else WindowInsets(0, 0, 0, 0),
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("Job & Invoice Management", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            if (showTopBar) {
+                CenterAlignedTopAppBar(
+                    title = { Text("Job & Invoice Management", fontWeight = FontWeight.Bold) },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 )
-            )
+            }
         },
         bottomBar = {
             if (showBottomBar) {
@@ -110,31 +125,31 @@ fun JobListScreen(
                 ) {
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                        label = { Text("Home") },
+                        label = { Text("Home", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Dashboard.route) }
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Work, contentDescription = null) },
-                        label = { Text("Jobs") },
+                        label = { Text("Jobs", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = true,
                         onClick = {}
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.People, contentDescription = null) },
-                        label = { Text("Customers") },
+                        label = { Text("Customers", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Customers.route) }
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
-                        label = { Text("Reports") },
+                        label = { Text("Reports", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Reports.route) }
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                        label = { Text("Settings") },
+                        label = { Text("Settings", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Settings.route) }
                     )
@@ -146,11 +161,13 @@ fun JobListScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (showTopBar) RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp) else RoundedCornerShape(0.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
+            val refreshState = rememberPullToRefreshState()
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
+                state = refreshState,
                 onRefresh = {
                     isRefreshing = true
                     scope.launch {
@@ -159,9 +176,18 @@ fun JobListScreen(
                         } catch (e: Exception) {
                             // ignore
                         }
-                        kotlinx.coroutines.delay(650)
+                        kotlinx.coroutines.delay(1000)
                         isRefreshing = false
                     }
+                },
+                indicator = {
+                    PullToRefreshDefaults.Indicator(
+                        state = refreshState,
+                        isRefreshing = isRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 },
                 modifier = Modifier.fillMaxSize()
             ) {
@@ -173,44 +199,57 @@ fun JobListScreen(
             Box(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 8.dp)) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Search Input
-                    OutlinedTextField(
+                    com.example.ui.components.CompactPillSearchBar(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search jobs, customer...", maxLines = 1) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear")
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        maxLines = 1,
-                        shape = RoundedCornerShape(12.dp)
+                        placeholder = "Search jobs, customer..."
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
                     // Consistent Filter Tabs
+                    val filterHorizontalScrollBlocker = remember {
+                        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                            override fun onPostScroll(
+                                consumed: androidx.compose.ui.geometry.Offset,
+                                available: androidx.compose.ui.geometry.Offset,
+                                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+                            ): androidx.compose.ui.geometry.Offset {
+                                return available.copy(y = 0f)
+                            }
+
+                            override suspend fun onPostFling(
+                                consumed: androidx.compose.ui.unit.Velocity,
+                                available: androidx.compose.ui.unit.Velocity
+                            ): androidx.compose.ui.unit.Velocity {
+                                return available.copy(y = 0f)
+                            }
+                        }
+                    }
+
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .nestedScroll(filterHorizontalScrollBlocker)
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterChip(
                             selected = filterStatus == "All",
                             onClick = { filterStatus = "All" },
+                            shape = androidx.compose.foundation.shape.CircleShape,
                             label = { Text("All (${allJobs.size})", fontWeight = if (filterStatus == "All") FontWeight.Bold else FontWeight.Normal) }
                         )
                         FilterChip(
                             selected = filterStatus == "Pending",
                             onClick = { filterStatus = "Pending" },
+                            shape = androidx.compose.foundation.shape.CircleShape,
                             label = { Text("Pending Dues (${pendingJobs.size})", fontWeight = if (filterStatus == "Pending") FontWeight.Bold else FontWeight.Normal) }
                         )
                         FilterChip(
                             selected = filterStatus == "Paid",
                             onClick = { filterStatus = "Paid" },
+                            shape = androidx.compose.foundation.shape.CircleShape,
                             label = { Text("Paid (${paidJobs.size})", fontWeight = if (filterStatus == "Paid") FontWeight.Bold else FontWeight.Normal) }
                         )
                     }
@@ -219,10 +258,13 @@ fun JobListScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            if (filteredJobs.isEmpty()) {
+            if (!isDataLoaded) {
+                Box(modifier = Modifier.fillMaxSize())
+            } else if (filteredJobs.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
                         .padding(top = 40.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -237,11 +279,16 @@ fun JobListScreen(
             } else {
                 LazyColumn(
                     state = listState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp)
                 ) {
-                    items(filteredJobs, key = { it.jobId }) { job ->
-                        JobCard(job = job, onClick = { onNavigate(Screen.JobDetail.createRoute(job.jobId)) })
+                    items(filteredJobs.size, key = { filteredJobs[it].jobId }) { index ->
+                        val job = filteredJobs[index]
+                        JobCard(
+                            job = job,
+                            showDivider = index < filteredJobs.lastIndex,
+                            onClick = { onNavigate(Screen.JobDetail.createRoute(job.jobId)) }
+                        )
                     }
                 }
             }
@@ -253,21 +300,14 @@ fun JobListScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun JobCard(job: Job, onClick: () -> Unit) {
-    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+fun JobCard(job: Job, showDivider: Boolean = true, onClick: () -> Unit) {
     val isPaid = job.pendingAmount <= 0
-    val cardShape = RoundedCornerShape(14.dp)
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = cardShape,
-        colors = CardDefaults.cardColors(
-            containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
-        ),
-        border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 4.dp, pressedElevation = 7.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -277,7 +317,7 @@ fun JobCard(job: Job, onClick: () -> Unit) {
                     Text(
                         text = job.customerName.ifBlank { "Customer" },
                         fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
+                        fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
@@ -295,7 +335,7 @@ fun JobCard(job: Job, onClick: () -> Unit) {
                         Icon(
                             Icons.Default.CalendarToday,
                             contentDescription = null,
-                            modifier = Modifier.size(13.dp),
+                            modifier = Modifier.size(12.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
@@ -309,7 +349,7 @@ fun JobCard(job: Job, onClick: () -> Unit) {
                     Text(
                         text = "₹${formatIndianCurrency(job.finalAmount)}",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
@@ -319,8 +359,8 @@ fun JobCard(job: Job, onClick: () -> Unit) {
                     ) {
                         Text(
                             text = if (isPaid) "Paid" else "Pending: ₹${formatIndianCurrency(job.pendingAmount)}",
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            fontSize = 11.sp,
                             color = if (isPaid) Color(0xFF166534) else Color(0xFF991B1B),
                             fontWeight = FontWeight.Bold
                         )
@@ -328,9 +368,7 @@ fun JobCard(job: Job, onClick: () -> Unit) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider()
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -341,7 +379,7 @@ fun JobCard(job: Job, onClick: () -> Unit) {
                     Icon(
                         Icons.Default.Schedule,
                         contentDescription = null,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(13.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
@@ -360,6 +398,12 @@ fun JobCard(job: Job, onClick: () -> Unit) {
                 }
             }
         }
+        if (showDivider) {
+            HorizontalDivider(
+                thickness = 0.8.dp,
+                color = Color.LightGray.copy(alpha = 0.5f)
+            )
+        }
     }
 }
 
@@ -372,8 +416,8 @@ fun JobDetailScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = emptyList())
-    val userProfileState = repository.observeUserProfile(currentUserId).collectAsState(initial = null)
+    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = repository.getCachedJobs(currentUserId) ?: emptyList())
+    val userProfileState = repository.observeUserProfile(currentUserId).collectAsState(initial = repository.getCachedUserProfile(currentUserId))
     val userProfile = userProfileState.value
     val job = jobsState.value.find { h -> h.jobId == jobId }
 
@@ -387,37 +431,49 @@ fun JobDetailScreen(
     val isPaid = job.pendingAmount <= 0
     val detailCardShape = RoundedCornerShape(16.dp)
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        topBar = {
-            TopAppBar(
-                title = { Text("Invoice", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = {
-                        PdfInvoiceGenerator.generateAndShareInvoicePdf(context, job, userProfile)
-                    }) {
-                        Icon(Icons.Default.Share, contentDescription = "Share Invoice PDF")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+    val topBarContent: @Composable () -> Unit = {
+        TopAppBar(
+            title = { Text("Invoice", fontWeight = FontWeight.Bold) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                }
+            },
+            actions = {
+                IconButton(onClick = {
+                    PdfInvoiceGenerator.generateAndShareInvoicePdf(context, job, userProfile)
+                }) {
+                    Icon(Icons.Default.Share, contentDescription = "Share Invoice PDF")
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
+        )
+    }
+
+    val isTopBarHoisted = com.example.ui.navigation.RegisterStationaryTopBar(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        content = topBarContent
+    )
+
+    Scaffold(
+        containerColor = if (isTopBarHoisted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
+        contentWindowInsets = if (isTopBarHoisted) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        topBar = {
+            if (!isTopBarHoisted) {
+                topBarContent()
+            }
         }
     ) { padding ->
         Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (isTopBarHoisted) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             LazyColumn(
@@ -434,10 +490,10 @@ fun JobDetailScreen(
                     colors = CardDefaults.cardColors(
                         containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
                     ),
-                    border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 4.dp, pressedElevation = 7.dp)
+                    border = androidx.compose.foundation.BorderStroke(0.8.dp, if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else Color.LightGray.copy(alpha = 0.5f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
                 ) {
-                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Customer Name:", fontWeight = FontWeight.Medium)
                             Text(job.customerName, fontWeight = FontWeight.Bold)
@@ -459,11 +515,11 @@ fun JobDetailScreen(
                             Text("₹${formatIndianCurrency(job.rate)}/hr")
                         }
 
-                        HorizontalDivider()
+                        HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
 
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Total Bill Amount:", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            Text("₹${formatIndianCurrency(job.finalAmount)}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+                            Text("Total Bill Amount:", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("₹${formatIndianCurrency(job.finalAmount)}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Paid Amount:", fontWeight = FontWeight.Medium)

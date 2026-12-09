@@ -33,7 +33,7 @@ fun ExpenseListScreen(
     repository: TimeBillRepository,
     onBack: () -> Unit
 ) {
-    val expensesState = repository.observeExpenses(currentUserId).collectAsState(initial = emptyList())
+    val expensesState = repository.observeExpenses(currentUserId).collectAsState(initial = repository.getCachedExpenses(currentUserId) ?: emptyList())
     var showAddDialog by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
 
@@ -46,26 +46,39 @@ fun ExpenseListScreen(
 
     val scope = rememberCoroutineScope()
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        topBar = {
-            TopAppBar(
-                title = { Text("Expenses Manager", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+    val topBarContent: @Composable () -> Unit = {
+        TopAppBar(
+            title = { Text("Expenses Manager", fontWeight = FontWeight.Bold) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
+        )
+    }
+
+    val isTopBarHoisted = com.example.ui.navigation.RegisterStationaryTopBar(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        content = topBarContent
+    )
+
+    Scaffold(
+        containerColor = if (isTopBarHoisted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
+        contentWindowInsets = if (isTopBarHoisted) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        topBar = {
+            if (!isTopBarHoisted) {
+                topBarContent()
+            }
         },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAddDialog = true },
+                shape = androidx.compose.foundation.shape.CircleShape,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
@@ -77,7 +90,7 @@ fun ExpenseListScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (isTopBarHoisted) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             PullToRefreshBox(
@@ -96,41 +109,38 @@ fun ExpenseListScreen(
                 },
                 modifier = Modifier.fillMaxSize()
             ) {
+                val expensesList = expensesState.value
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + padding.calculateBottomPadding()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp + padding.calculateBottomPadding())
                 ) {
-                    items(expensesState.value) { expense ->
-                val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-                val expenseCardShape = RoundedCornerShape(14.dp)
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = expenseCardShape,
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
-                    ),
-                    border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 4.dp, pressedElevation = 7.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(expense.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            Text("Category: ${expense.category} • ${expense.date}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (expense.description.isNotEmpty()) {
-                                Text(expense.description, style = MaterialTheme.typography.bodySmall)
+                    items(expensesList.size) { index ->
+                        val expense = expensesList[index]
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp).fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(expense.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    Text("Category: ${expense.category} • ${expense.date}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (expense.description.isNotEmpty()) {
+                                        Text(expense.description, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                                Text("-₹${formatIndianCurrency(expense.amount)}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = androidx.compose.ui.graphics.Color(0xFFDC2626))
+                            }
+                            if (index < expensesList.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 0.8.dp,
+                                    color = androidx.compose.ui.graphics.Color.LightGray.copy(alpha = 0.5f)
+                                )
                             }
                         }
-                        Text("-₹${formatIndianCurrency(expense.amount)}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.error)
                     }
                 }
-            }
-            }
         }
         }
 
@@ -146,7 +156,7 @@ fun ExpenseListScreen(
                 },
                 title = { Text("Add Business Expense", fontWeight = FontWeight.Bold) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         OutlinedTextField(
                             value = name,
                             onValueChange = { 
@@ -156,11 +166,6 @@ fun ExpenseListScreen(
                             label = { Text("Expense Name * (e.g. Diesel)") },
                             singleLine = true,
                             isError = isNameError,
-                            supportingText = {
-                                if (isNameError) {
-                                    Text("Expense name is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                }
-                            },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -181,11 +186,6 @@ fun ExpenseListScreen(
                             label = { Text("Amount (₹) *") },
                             singleLine = true,
                             isError = isAmountError,
-                            supportingText = {
-                                if (isAmountError) {
-                                    Text("Valid amount greater than ₹0 is required *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                }
-                            },
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -212,14 +212,15 @@ fun ExpenseListScreen(
                             }
                             isSavingExpense = true
                             scope.launch {
-                                val expId = "exp_${System.currentTimeMillis()}"
+                                val currentDateStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                                val expId = com.example.ui.util.BackendIdGenerator.generateExpenseId(category.trim(), amt, currentDateStr)
                                 val expense = Expense(
                                     expenseId = expId,
                                     userId = currentUserId,
                                     name = name.trim(),
                                     category = category.trim(),
                                     amount = amt,
-                                    date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()),
+                                    date = currentDateStr,
                                     description = description.trim()
                                 )
                                 repository.saveExpense(expense)
@@ -231,7 +232,8 @@ fun ExpenseListScreen(
                                 showAddDialog = false
                             }
                         },
-                        enabled = !isSavingExpense
+                        enabled = !isSavingExpense,
+                        shape = androidx.compose.foundation.shape.CircleShape
                     ) {
                         if (isSavingExpense) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
@@ -241,10 +243,13 @@ fun ExpenseListScreen(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { 
-                        showAddDialog = false 
-                        expenseError = null
-                    }) {
+                    TextButton(
+                        onClick = { 
+                            showAddDialog = false 
+                            expenseError = null
+                        },
+                        shape = androidx.compose.foundation.shape.CircleShape
+                    ) {
                         Text("Cancel")
                     }
                 }

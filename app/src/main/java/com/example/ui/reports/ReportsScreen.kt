@@ -31,16 +31,17 @@ fun ReportsScreen(
     currentUserId: String,
     repository: TimeBillRepository,
     showBottomBar: Boolean = true,
+    showTopBar: Boolean = true,
     onNavigate: (String) -> Unit,
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var isRefreshing by remember { mutableStateOf(false) }
 
-    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = emptyList())
-    val paymentsState = repository.observePayments(currentUserId).collectAsState(initial = emptyList())
-    val expensesState = repository.observeExpenses(currentUserId).collectAsState(initial = emptyList())
-    val customersState = repository.observeCustomers(currentUserId).collectAsState(initial = emptyList())
+    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = repository.getCachedJobs(currentUserId) ?: emptyList())
+    val paymentsState = repository.observePayments(currentUserId).collectAsState(initial = repository.getCachedPayments(currentUserId) ?: emptyList())
+    val expensesState = repository.observeExpenses(currentUserId).collectAsState(initial = repository.getCachedExpenses(currentUserId) ?: emptyList())
+    val customersState = repository.observeCustomers(currentUserId).collectAsState(initial = repository.getCachedCustomers(currentUserId) ?: emptyList())
 
     val totalIncome = jobsState.value.sumOf { it.finalAmount }
     val totalReceived = paymentsState.value.sumOf { it.amount }
@@ -50,15 +51,18 @@ fun ReportsScreen(
     val totalMinutes = jobsState.value.sumOf { it.billableDurationMinutes }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        containerColor = if (showTopBar) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        contentWindowInsets = if (showTopBar) ScaffoldDefaults.contentWindowInsets else WindowInsets(0, 0, 0, 0),
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("Business Reports & Analytics", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            if (showTopBar) {
+                CenterAlignedTopAppBar(
+                    title = { Text("Business Reports & Analytics", fontWeight = FontWeight.Bold) },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 )
-            )
+            }
         },
         bottomBar = {
             if (showBottomBar) {
@@ -68,31 +72,31 @@ fun ReportsScreen(
                 ) {
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                        label = { Text("Home") },
+                        label = { Text("Home", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Dashboard.route) }
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Work, contentDescription = null) },
-                        label = { Text("Jobs") },
+                        label = { Text("Jobs", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Jobs.route) }
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.People, contentDescription = null) },
-                        label = { Text("Customers") },
+                        label = { Text("Customers", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Customers.route) }
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
-                        label = { Text("Reports") },
+                        label = { Text("Reports", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = true,
                         onClick = {}
                     )
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                        label = { Text("Settings") },
+                        label = { Text("Settings", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
                         selected = false,
                         onClick = { onNavigate(Screen.Settings.route) }
                     )
@@ -104,7 +108,7 @@ fun ReportsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (showTopBar) RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp) else RoundedCornerShape(0.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             PullToRefreshBox(
@@ -132,19 +136,34 @@ fun ReportsScreen(
                 ) {
             // Net Profit Banner Card
             val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val netProfitGlassAccent = Color(0xFF22D3EE)
+            val netProfitBorder = if (isDark) {
+                androidx.compose.foundation.BorderStroke(
+                    width = 1.3.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF67E8F9).copy(alpha = 0.92f),
+                            Color.White.copy(alpha = 0.50f),
+                            netProfitGlassAccent.copy(alpha = 0.68f)
+                        )
+                    )
+                )
+            } else {
+                androidx.compose.foundation.BorderStroke(0.8.dp, Color.LightGray.copy(alpha = 0.5f))
+            }
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f) else MaterialTheme.colorScheme.primaryContainer
+                    containerColor = if (isDark) netProfitGlassAccent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                 ),
-                border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)) else null,
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 4.dp, pressedElevation = 6.dp)
+                border = netProfitBorder,
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp)
+                        .padding(16.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -155,33 +174,33 @@ fun ReportsScreen(
                             text = "Net Business Profit",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = if (isDark) Color(0xFFE0F2FE) else MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Icon(
                             imageVector = Icons.Default.AccountBalanceWallet,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
+                            tint = if (isDark) netProfitGlassAccent else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "₹${formatIndianCurrency(netProfit)}",
-                        style = MaterialTheme.typography.displaySmall,
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = if (isDark) netProfitGlassAccent else MaterialTheme.colorScheme.primary
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Revenue (₹${formatIndianCurrency(totalIncome)}) - Expenses (₹${formatIndianCurrency(totalExpenses)})",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        color = if (isDark) Color(0xFFBAE6FD).copy(alpha = 0.88f) else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     )
                 }
             }
 
             // 2x2 Grid of Colorful Cards
-            Text("Financial Breakdown", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("Financial Breakdown", fontWeight = FontWeight.Bold, fontSize = 16.sp)
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AnalyticsStatCard(
@@ -190,6 +209,7 @@ fun ReportsScreen(
                     icon = Icons.Default.TrendingUp,
                     cardColor = Color(0xFFE0F2FE),
                     textColor = Color(0xFF0369A1),
+                    darkAccentColor = Color(0xFF38BDF8),
                     modifier = Modifier.weight(1f)
                 )
                 AnalyticsStatCard(
@@ -198,6 +218,7 @@ fun ReportsScreen(
                     icon = Icons.Default.CheckCircle,
                     cardColor = Color(0xFFDCFCE7),
                     textColor = Color(0xFF15803D),
+                    darkAccentColor = Color(0xFF4ADE80),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -209,6 +230,7 @@ fun ReportsScreen(
                     icon = Icons.Default.HourglassTop,
                     cardColor = Color(0xFFFFEDD5),
                     textColor = Color(0xFFC2410C),
+                    darkAccentColor = Color(0xFFFB923C),
                     modifier = Modifier.weight(1f)
                 )
                 AnalyticsStatCard(
@@ -217,44 +239,35 @@ fun ReportsScreen(
                     icon = Icons.Default.ReceiptLong,
                     cardColor = Color(0xFFFFE4E6),
                     textColor = Color(0xFFBE123C),
+                    darkAccentColor = Color(0xFFFB7185),
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            // Productivity & Work Summary Card
-            Text("Work & Operations", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            // Productivity & Work Summary Section
+            Text("Work & Operations", fontWeight = FontWeight.Bold, fontSize = 16.sp)
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
-                ),
-                border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 4.dp, pressedElevation = 7.dp)
-            ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ProductivityRow(
-                        title = "Total Working Hours",
-                        value = "${totalMinutes / 60}h ${totalMinutes % 60}m",
-                        icon = Icons.Default.Schedule,
-                        iconTint = Color(0xFF6366F1)
-                    )
-                    HorizontalDivider()
-                    ProductivityRow(
-                        title = "Total Jobs Completed",
-                        value = "${jobsState.value.size} Jobs",
-                        icon = Icons.Default.Agriculture,
-                        iconTint = Color(0xFF0284C7)
-                    )
-                    HorizontalDivider()
-                    ProductivityRow(
-                        title = "Active Customers",
-                        value = "${customersState.value.size} Clients",
-                        icon = Icons.Default.People,
-                        iconTint = Color(0xFF0D9488)
-                    )
-                }
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ProductivityRow(
+                    title = "Total Working Hours",
+                    value = "${totalMinutes / 60}h ${totalMinutes % 60}m",
+                    icon = Icons.Default.Schedule,
+                    iconTint = Color(0xFF6366F1)
+                )
+                HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                ProductivityRow(
+                    title = "Total Jobs Completed",
+                    value = "${jobsState.value.size} Jobs",
+                    icon = Icons.Default.Agriculture,
+                    iconTint = Color(0xFF0284C7)
+                )
+                HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
+                ProductivityRow(
+                    title = "Active Customers",
+                    value = "${customersState.value.size} Clients",
+                    icon = Icons.Default.People,
+                    iconTint = Color(0xFF0D9488)
+                )
             }
         }
         }
@@ -269,29 +282,46 @@ fun AnalyticsStatCard(
     icon: ImageVector,
     cardColor: Color,
     textColor: Color,
+    darkAccentColor: Color = textColor,
     modifier: Modifier = Modifier
 ) {
     val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val effectiveTextColor = if (isDark) darkAccentColor else textColor
+    val cardBorder = if (isDark) {
+        androidx.compose.foundation.BorderStroke(
+            width = 1.25.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    darkAccentColor.copy(alpha = 0.90f),
+                    Color.White.copy(alpha = 0.45f),
+                    darkAccentColor.copy(alpha = 0.65f)
+                )
+            )
+        )
+    } else {
+        androidx.compose.foundation.BorderStroke(0.8.dp, textColor.copy(alpha = 0.25f))
+    }
+
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f) else cardColor
+            containerColor = if (isDark) darkAccentColor.copy(alpha = 0.14f) else cardColor.copy(alpha = 0.7f)
         ),
-        border = androidx.compose.foundation.BorderStroke(1.dp, textColor.copy(alpha = if (isDark) 0.45f else 0.35f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 4.dp, pressedElevation = 7.dp)
+        border = cardBorder,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = textColor)
-                Icon(icon, contentDescription = null, tint = textColor, modifier = Modifier.size(20.dp))
+                Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = effectiveTextColor)
+                Icon(icon, contentDescription = null, tint = effectiveTextColor, modifier = Modifier.size(18.dp))
             }
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(amount, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = textColor)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(amount, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = effectiveTextColor)
         }
     }
 }

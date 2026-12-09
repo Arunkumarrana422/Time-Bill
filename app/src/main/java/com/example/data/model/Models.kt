@@ -12,7 +12,7 @@ data class UserProfile(
     val mobile: String = "",
     val address: String = "",
     val currency: String = "₹",
-    val defaultRate: Double = 500.0,
+    val defaultRate: Double = 1000.0,
     val defaultService: String = "Tractor Ploughing",
     val invoicePrefix: String = "INV",
     val paymentTerms: String = "Due on receipt",
@@ -33,7 +33,9 @@ data class Customer(
     val totalAmount: Double = 0.0,
     val paidAmount: Double = 0.0,
     val pendingAmount: Double = 0.0,
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val summary: String = "",
+    val updatedAtFormatted: String = ""
 ) : Serializable
 
 @Entity(tableName = "services")
@@ -42,8 +44,8 @@ data class ServiceItem(
     val userId: String = "",
     val name: String = "",
     val description: String = "",
-    val hourlyRate: Double = 500.0,
-    val minuteRate: Double = 8.33,
+    val hourlyRate: Double = 1000.0,
+    val minuteRate: Double = 16.67,
     val isActive: Boolean = true
 ) : Serializable
 
@@ -71,7 +73,9 @@ data class Job(
     val paymentStatus: String = "Pending", // Pending, Partially Paid, Paid
     val status: String = "Completed", // Running, Completed, Cancelled
     val notes: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val summary: String = "",
+    val createdAtFormatted: String = ""
 ) : Serializable
 
 @Entity(tableName = "payments")
@@ -85,7 +89,9 @@ data class Payment(
     val method: String = "Cash", // Cash, UPI, Bank Transfer, Other
     val date: String = "",
     val notes: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val summary: String = "",
+    val createdAtFormatted: String = ""
 ) : Serializable
 
 @Entity(tableName = "expenses")
@@ -98,7 +104,9 @@ data class Expense(
     val date: String = "",
     val description: String = "",
     val paymentMethod: String = "Cash",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val summary: String = "",
+    val createdAtFormatted: String = ""
 ) : Serializable
 
 data class AdditionalCharge(

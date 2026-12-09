@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.*
 import com.example.data.repository.TimeBillRepository
+import com.example.ui.components.CustomerPickerDialog
+import com.example.ui.components.ServicePickerDialog
 import com.example.ui.util.clearFocusOnTap
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -37,9 +39,13 @@ fun ManualJobScreen(
     onFinish: () -> Unit
 ) {
     val context = LocalContext.current
-    val customersState = repository.observeCustomers(currentUserId).collectAsState(initial = emptyList())
-    val servicesState = repository.observeServices(currentUserId).collectAsState(initial = emptyList())
-    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = emptyList())
+    val customersState = repository.observeCustomers(currentUserId).collectAsState(initial = repository.getCachedCustomers(currentUserId) ?: emptyList())
+    val servicesState = repository.observeServices(currentUserId).collectAsState(initial = repository.getCachedServices(currentUserId) ?: emptyList())
+    val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = repository.getCachedJobs(currentUserId) ?: emptyList())
+    val userProfileState = repository.observeUserProfile(currentUserId).collectAsState(initial = repository.getCachedUserProfile(currentUserId))
+    val defaultProfileRate = remember(userProfileState.value) {
+        (userProfileState.value?.defaultRate ?: 1000.0).toInt().toString()
+    }
 
     var selectedCustomer by remember { mutableStateOf<Customer?>(null) }
     var customerSearchQuery by remember { mutableStateOf("") }
@@ -48,7 +54,7 @@ fun ManualJobScreen(
     var date by remember { mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())) }
     var hours by remember { mutableStateOf("") }
     var minutes by remember { mutableStateOf("") }
-    var rate by remember { mutableStateOf("500") }
+    var rate by remember { mutableStateOf("1000") }
     var additionalCharges by remember { mutableStateOf("0") }
     var notes by remember { mutableStateOf("") }
 
@@ -73,13 +79,17 @@ fun ManualJobScreen(
 
     var showAddServiceDialog by remember { mutableStateOf(false) }
     var newServiceName by remember { mutableStateOf("") }
-    var newServiceRate by remember { mutableStateOf("500") }
+    var newServiceRate by remember { mutableStateOf("1000") }
     var serviceNameError by remember { mutableStateOf<String?>(null) }
     var isSavingNewCustomer by remember { mutableStateOf(false) }
     var isSavingNewService by remember { mutableStateOf(false) }
 
     var jobFormError by remember { mutableStateOf<String?>(null) }
     var isSavingJob by remember { mutableStateOf(false) }
+
+    // Dedicated Searchable Picker Dialog States (Crash-Proof)
+    var showCustomerPickerDialog by remember { mutableStateOf(false) }
+    var showServicePickerDialog by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -100,7 +110,7 @@ fun ManualJobScreen(
     val hrs = hours.toDoubleOrNull() ?: 0.0
     val mins = minutes.toDoubleOrNull() ?: 0.0
     val totalMin = (hrs * 60 + mins).toInt()
-    val hourlyRate = round(rate.toDoubleOrNull() ?: 500.0)
+    val hourlyRate = round(rate.toDoubleOrNull() ?: 1000.0)
     val baseAmt = round((totalMin / 60.0) * hourlyRate)
     val addl = round(additionalCharges.toDoubleOrNull() ?: 0.0)
     val finalAmt = maxOf(0.0, baseAmt + addl)
@@ -112,29 +122,41 @@ fun ManualJobScreen(
                 it.village.contains(customerSearchQuery, ignoreCase = true)
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        topBar = {
-            TopAppBar(
-                title = { Text("Manual Job Entry", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onFinish) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+    val topBarContent: @Composable () -> Unit = {
+        TopAppBar(
+            title = { Text("Manual Job Entry", fontWeight = FontWeight.Bold) },
+            navigationIcon = {
+                IconButton(onClick = onFinish) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
+        )
+    }
+
+    val isTopBarHoisted = com.example.ui.navigation.RegisterStationaryTopBar(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        content = topBarContent
+    )
+
+    Scaffold(
+        containerColor = if (isTopBarHoisted) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer,
+        contentWindowInsets = if (isTopBarHoisted) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+        topBar = {
+            if (!isTopBarHoisted) {
+                topBarContent()
+            }
         }
     ) { padding ->
         Surface(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = if (isTopBarHoisted) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
             Column(
@@ -148,192 +170,108 @@ fun ManualJobScreen(
             val isDark = androidx.compose.foundation.isSystemInDarkTheme()
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
                 ),
-                border = if (isDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)) else null,
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 3.dp, pressedElevation = 6.dp)
+                border = androidx.compose.foundation.BorderStroke(0.8.dp, if (isDark) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else Color.LightGray.copy(alpha = 0.5f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    // Searchable Customer Dropdown + Quick Add
-                    var customerExpanded by remember { mutableStateOf(false) }
+                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    // Customer Selection Field
                     val isCustomerError = jobFormError != null && selectedCustomer == null
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        ExposedDropdownMenuBox(
-                            expanded = customerExpanded,
-                            onExpandedChange = { customerExpanded = !customerExpanded },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            OutlinedTextField(
-                                value = if (customerSearchQuery.isNotEmpty()) customerSearchQuery else (selectedCustomer?.name ?: ""),
-                                onValueChange = { query ->
-                                    customerSearchQuery = query
-                                    selectedCustomer = customersState.value.find { it.name.equals(query.trim(), ignoreCase = true) }
-                                    customerExpanded = true
-                                    jobFormError = null
-                                },
-                                readOnly = false,
-                                singleLine = true,
-                                label = { Text("Customer *", maxLines = 1) },
-                                placeholder = { Text("Search customer...", maxLines = 1) },
-                                isError = isCustomerError,
-                                supportingText = {
-                                    if (isCustomerError) {
-                                        Text("Please select or add a customer *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                    }
-                                },
-                                trailingIcon = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (customerSearchQuery.isNotEmpty() || selectedCustomer != null) {
-                                            IconButton(onClick = {
-                                                customerSearchQuery = ""
-                                                selectedCustomer = null
-                                            }) {
-                                                Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(20.dp))
-                                            }
-                                        }
-                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = customerExpanded)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(),
-                                shape = RoundedCornerShape(12.dp)
+                    OutlinedTextField(
+                        value = selectedCustomer?.name ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text("Customer *", maxLines = 1) },
+                        placeholder = { Text("Tap to select customer", maxLines = 1) },
+                        isError = isCustomerError,
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Person,
+                                contentDescription = null,
+                                tint = if (selectedCustomer != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            ExposedDropdownMenu(
-                                expanded = customerExpanded,
-                                onDismissRequest = { customerExpanded = false }
-                            ) {
-                                if (matchingCustomers.isEmpty()) {
-                                    DropdownMenuItem(
-                                        text = { Text("No customer found matching '$customerSearchQuery'") },
-                                        onClick = {
-                                            newCustomerName = customerSearchQuery
-                                            customerExpanded = false
-                                            showAddCustomerDialog = true
-                                        }
-                                    )
-                                } else {
-                                    matchingCustomers.forEach { customer ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Column {
-                                                    Text(customer.name, fontWeight = FontWeight.SemiBold)
-                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                        Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                        Text(
-                                                            text = customer.mobile,
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                        if (customer.village.isNotEmpty()) {
-                                                            Text("•", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                            Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                            Text(
-                                                                text = customer.village,
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            onClick = {
-                                                selectedCustomer = customer
-                                                customerSearchQuery = customer.name
-                                                customerExpanded = false
-                                            }
-                                        )
+                        },
+                        trailingIcon = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (selectedCustomer != null) {
+                                    IconButton(onClick = {
+                                        selectedCustomer = null
+                                        customerSearchQuery = ""
+                                    }) {
+                                        Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(18.dp))
                                     }
                                 }
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text("➕ Add New Customer", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) },
-                                    onClick = {
-                                        customerExpanded = false
-                                        showAddCustomerDialog = true
-                                    }
-                                )
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = "Select Customer", modifier = Modifier.padding(end = 6.dp))
                             }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        FilledTonalIconButton(
-                            onClick = { showAddCustomerDialog = true },
-                            modifier = Modifier.size(50.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.PersonAdd, contentDescription = "Add Customer")
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showCustomerPickerDialog = true },
+                        enabled = false,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                            disabledBorderColor = if (isCustomerError) MaterialTheme.colorScheme.error else if (selectedCustomer != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            disabledLeadingIconColor = if (isCustomerError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            disabledLabelColor = if (isCustomerError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    if (selectedCustomer != null) {
+                        val details = listOfNotNull(
+                            selectedCustomer?.mobile?.takeIf { it.isNotBlank() },
+                            selectedCustomer?.village?.takeIf { it.isNotBlank() }
+                        ).joinToString(" • ")
+                        if (details.isNotBlank()) {
+                            Text(
+                                text = details,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
                         }
                     }
 
-                    // Service Dropdown + Quick Add
-                    var serviceExpanded by remember { mutableStateOf(false) }
+                    // Service Selection Field
                     val isServiceError = jobFormError != null && selectedService == null
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        ExposedDropdownMenuBox(
-                            expanded = serviceExpanded,
-                            onExpandedChange = { serviceExpanded = !serviceExpanded },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            OutlinedTextField(
-                                value = selectedService?.name ?: "",
-                                onValueChange = {},
-                                readOnly = true,
-                                singleLine = true,
-                                label = { Text("Service *", maxLines = 1) },
-                                placeholder = { Text("Select Service", maxLines = 1) },
-                                isError = isServiceError,
-                                supportingText = {
-                                    if (isServiceError) {
-                                        Text("Please select or add a service *", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                                    }
-                                },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = serviceExpanded) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(),
-                                shape = RoundedCornerShape(12.dp)
+                    OutlinedTextField(
+                        value = selectedService?.let { "${it.name} (₹${formatIndianCurrency(it.hourlyRate)}/hr)" } ?: "",
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text("Service *", maxLines = 1) },
+                        placeholder = { Text("Tap to select service", maxLines = 1) },
+                        isError = isServiceError,
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Build,
+                                contentDescription = null,
+                                tint = if (selectedService != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            ExposedDropdownMenu(
-                                expanded = serviceExpanded,
-                                onDismissRequest = { serviceExpanded = false }
-                            ) {
-                                servicesState.value.forEach { service ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(service.name, fontWeight = FontWeight.Medium)
-                                                Text("₹${formatIndianCurrency(service.hourlyRate)}/hr", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                            }
-                                        },
-                                        onClick = {
-                                            selectedService = service
-                                            rate = service.hourlyRate.toInt().toString()
-                                            serviceExpanded = false
-                                            jobFormError = null
-                                        }
-                                    )
-                                }
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text("➕ Add Custom Service", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) },
-                                    onClick = {
-                                        serviceExpanded = false
-                                        showAddServiceDialog = true
-                                    }
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        FilledTonalIconButton(
-                            onClick = { showAddServiceDialog = true },
-                            modifier = Modifier.size(50.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = "Add Service")
-                        }
-                    }
+                        },
+                        trailingIcon = {
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = "Select Service", modifier = Modifier.padding(end = 6.dp))
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showServicePickerDialog = true },
+                        enabled = false,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                            disabledBorderColor = if (isServiceError) MaterialTheme.colorScheme.error else if (selectedService != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            disabledLeadingIconColor = if (isServiceError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                            disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            disabledLabelColor = if (isServiceError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    )
 
                     Box(modifier = Modifier.fillMaxWidth().clickable { datePickerDialog.show() }) {
                         OutlinedTextField(
@@ -488,7 +426,12 @@ fun ManualJobScreen(
                                     )
                                 } else {
                                     Job(
-                                        jobId = "job_${System.currentTimeMillis()}",
+                                        jobId = com.example.ui.util.BackendIdGenerator.generateJobId(
+                                            selectedCustomer!!.name,
+                                            selectedService!!.name,
+                                            date,
+                                            finalAmt
+                                        ),
                                         userId = currentUserId,
                                         customerId = selectedCustomer!!.customerId,
                                         customerName = selectedCustomer!!.name,
@@ -529,7 +472,7 @@ fun ManualJobScreen(
                         },
                         enabled = !isSavingJob,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = androidx.compose.foundation.shape.CircleShape
                     ) {
                         if (isSavingJob) {
                             CircularProgressIndicator(
@@ -634,20 +577,26 @@ fun ManualJobScreen(
 
                             isSavingNewCustomer = true
                             scope.launch {
-                                val existing = customersState.value.find { it.name.trim().equals(trimmedName, ignoreCase = true) }
-                                val newCust = existing?.copy(
-                                    mobile = if (trimmedMobile.isNotBlank()) trimmedMobile else existing.mobile,
-                                    village = if (newCustomerVillage.isNotBlank()) newCustomerVillage.trim() else existing.village,
-                                    updatedAt = System.currentTimeMillis()
-                                ) ?: Customer(
-                                    customerId = "cust_${System.currentTimeMillis()}",
+                                val isDuplicate = repository.isCustomerNameDuplicate(currentUserId, trimmedName)
+                                if (isDuplicate) {
+                                    customerNameError = "A customer with this name already exists!"
+                                    isSavingNewCustomer = false
+                                    return@launch
+                                }
+                                val newCust = Customer(
+                                    customerId = com.example.ui.util.BackendIdGenerator.generateCustomerId(trimmedName, trimmedMobile),
                                     userId = currentUserId,
                                     name = trimmedName,
                                     mobile = trimmedMobile,
                                     village = newCustomerVillage.trim(),
                                     updatedAt = System.currentTimeMillis()
                                 )
-                                repository.saveCustomer(newCust)
+                                val success = repository.saveCustomer(newCust)
+                                if (!success) {
+                                    customerNameError = "A customer with this name already exists!"
+                                    isSavingNewCustomer = false
+                                    return@launch
+                                }
                                 selectedCustomer = newCust
                                 customerSearchQuery = newCust.name
                                 newCustomerName = ""
@@ -659,7 +608,8 @@ fun ManualJobScreen(
                                 showAddCustomerDialog = false
                             }
                         },
-                        enabled = !isSavingNewCustomer
+                        enabled = !isSavingNewCustomer,
+                        shape = androidx.compose.foundation.shape.CircleShape
                     ) {
                         if (isSavingNewCustomer) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
@@ -669,11 +619,14 @@ fun ManualJobScreen(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = {
-                        showAddCustomerDialog = false
-                        customerNameError = null
-                        customerMobileError = null
-                    }) {
+                    TextButton(
+                        onClick = {
+                            showAddCustomerDialog = false
+                            customerNameError = null
+                            customerMobileError = null
+                        },
+                        shape = androidx.compose.foundation.shape.CircleShape
+                    ) {
                         Text("Cancel")
                     }
                 }
@@ -743,7 +696,8 @@ fun ManualJobScreen(
                                 showAddServiceDialog = false
                             }
                         },
-                        enabled = !isSavingNewService
+                        enabled = !isSavingNewService,
+                        shape = androidx.compose.foundation.shape.CircleShape
                     ) {
                         if (isSavingNewService) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
@@ -753,13 +707,56 @@ fun ManualJobScreen(
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { 
-                        showAddServiceDialog = false 
-                        serviceNameError = null
-                    }) {
+                    TextButton(
+                        onClick = { 
+                            showAddServiceDialog = false 
+                            serviceNameError = null
+                        },
+                        shape = androidx.compose.foundation.shape.CircleShape
+                    ) {
                         Text("Cancel")
                     }
                 }
+            )
+        }
+
+        // Dedicated Crash-Proof Searchable Customer Selection Dialog
+        if (showCustomerPickerDialog) {
+            CustomerPickerDialog(
+                customers = customersState.value,
+                onCustomerSelected = { customer ->
+                    selectedCustomer = customer
+                    customerSearchQuery = customer.name
+                    jobFormError = null
+                    showCustomerPickerDialog = false
+                },
+                onAddNewCustomer = {
+                    showCustomerPickerDialog = false
+                    newCustomerName = ""
+                    newCustomerMobile = ""
+                    newCustomerVillage = ""
+                    showAddCustomerDialog = true
+                },
+                onDismissRequest = { showCustomerPickerDialog = false }
+            )
+        }
+
+        // Dedicated Crash-Proof Searchable Service Selection Dialog
+        if (showServicePickerDialog) {
+            ServicePickerDialog(
+                services = servicesState.value,
+                onServiceSelected = { service ->
+                    selectedService = service
+                    rate = service.hourlyRate.toInt().toString()
+                    jobFormError = null
+                    showServicePickerDialog = false
+                },
+                onAddNewService = {
+                    showServicePickerDialog = false
+                    newServiceRate = defaultProfileRate
+                    showAddServiceDialog = true
+                },
+                onDismissRequest = { showServicePickerDialog = false }
             )
         }
     }

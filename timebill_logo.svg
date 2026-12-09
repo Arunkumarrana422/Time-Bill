@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024">
+    <defs>
+        <linearGradient id="goldBezel" x1="18" y1="10" x2="90" y2="98" gradientUnits="userSpaceOnUse">
+            <stop offset="0.0" stop-color="#FFF59D" />
+            <stop offset="0.35" stop-color="#FFB300" />
+            <stop offset="0.7" stop-color="#F57C00" />
+            <stop offset="1.0" stop-color="#FFB300" />
+        </linearGradient>
+        <linearGradient id="navyBg" x1="25" y1="15" x2="85" y2="93" gradientUnits="userSpaceOnUse">
+            <stop offset="0.0" stop-color="#0F296B" />
+            <stop offset="0.55" stop-color="#0A1B4E" />
+            <stop offset="1.0" stop-color="#061030" />
+        </linearGradient>
+        <linearGradient id="timerArc" x1="21" y1="36" x2="87" y2="36" gradientUnits="userSpaceOnUse">
+            <stop offset="0.0" stop-color="#00E676" />
+            <stop offset="0.5" stop-color="#29B6F6" />
+            <stop offset="1.0" stop-color="#FFD54F" />
+        </linearGradient>
+        <linearGradient id="sunGlow" x1="54" y1="38" x2="54" y2="68" gradientUnits="userSpaceOnUse">
+            <stop offset="0.0" stop-color="#FFB300" stop-opacity="0.25" />
+            <stop offset="1.0" stop-color="#FFB300" stop-opacity="0.02" />
+        </linearGradient>
+        <linearGradient id="cabinGlass" x1="33" y1="29" x2="56" y2="45" gradientUnits="userSpaceOnUse">
+            <stop offset="0.0" stop-color="#B3E5FC" />
+            <stop offset="0.5" stop-color="#4FC3F7" />
+            <stop offset="1.0" stop-color="#0288D1" />
+        </linearGradient>
+        <linearGradient id="roofRed" x1="28" y1="24" x2="59" y2="29" gradientUnits="userSpaceOnUse">
+            <stop offset="0.0" stop-color="#FF5252" />
+            <stop offset="0.5" stop-color="#E53935" />
+            <stop offset="1.0" stop-color="#B71C1C" />
+        </linearGradient>
+        <linearGradient id="hoodRed" x1="52" y1="41" x2="88" y2="56" gradientUnits="userSpaceOnUse">
+            <stop offset="0.0" stop-color="#FF5252" />
+            <stop offset="0.45" stop-color="#E53935" />
+            <stop offset="1.0" stop-color="#C62828" />
+        </linearGradient>
+        <linearGradient id="fenderRed" x1="15" y1="34" x2="56" y2="50" gradientUnits="userSpaceOnUse">
+            <stop offset="0.0" stop-color="#E53935" />
+            <stop offset="1.0" stop-color="#B71C1C" />
+        </linearGradient>
+        <linearGradient id="fieldGreen" x1="54" y1="72" x2="54" y2="94" gradientUnits="userSpaceOnUse">
+            <stop offset="0.0" stop-color="#00C853" />
+            <stop offset="0.5" stop-color="#2E7D32" />
+            <stop offset="1.0" stop-color="#1B5E20" />
+        </linearGradient>
+        <linearGradient id="coinGreen" x1="44" y1="65" x2="64" y2="87" gradientUnits="userSpaceOnUse">
+            <stop offset="0.0" stop-color="#00E676" />
+            <stop offset="0.5" stop-color="#00C853" />
+            <stop offset="1.0" stop-color="#1B5E20" />
+        </linearGradient>
+    </defs>
+
+    <!-- Outer Golden Bezel Ring -->
+    <circle cx="54" cy="54" r="50" fill="url(#goldBezel)" />
+
+    <!-- Inner Deep Royal Navy Emblem Background -->
+    <circle cx="54" cy="54" r="45.5" fill="url(#navyBg)" />
+
+    <!-- Subtle Glowing Inner Chronometer Track Ring -->
+    <circle cx="54" cy="54" r="41" fill="none" stroke="#64B5F6" stroke-opacity="0.2" stroke-width="1.2" />
+
+    <!-- Stopwatch / Timer Precision Dial Ticks along Top Arc -->
+    <path d="M54,11 L54,15.5 M75.5,16.8 L73.2,20.6 M91.2,32.5 L87.4,34.8 M32.5,16.8 L34.8,20.6 M16.8,32.5 L20.6,34.8" stroke="#FFD54F" stroke-width="2.2" stroke-linecap="round" />
+
+    <!-- Secondary Fine Timer Ticks -->
+    <path d="M65,12.5 L64,15.5 M84.5,23.5 L82,26 M43,12.5 L44,15.5 M23.5,23.5 L26,26" stroke="#90CAF9" stroke-opacity="0.5" stroke-width="1.3" stroke-linecap="round" />
+
+    <!-- Dynamic Active Timer Progress Arc -->
+    <path d="M21,36 A37.5,37.5 0 0,1 87,36" fill="none" stroke="url(#timerArc)" stroke-width="2.8" stroke-linecap="round" />
+
+    <!-- Background Sunburst / Golden Horizon Glow Behind Tractor -->
+    <path d="M24,66 A30,26 0 0,1 84,66 Z" fill="url(#sunGlow)" />
+
+    <!-- Exhaust Stack Pipe -->
+    <path d="M67.5,27 L71,27 L71,44 L67.5,44 Z" fill="#90A4AE" />
+    <path d="M67.5,27 C67.5,24.5 69.5,23 72.5,22.5 L73,25 C71,25.5 70.5,26.2 70.5,27.5 Z" fill="#CFD8DC" />
+    <path d="M66.8,31 L71.7,31 C72.2,31 72.5,31.4 72.5,32 L72.5,40 C72.5,40.6 72.2,41 71.7,41 L66.8,41 C66.3,41 66,40.6 66,40 L66,32 C66,31.4 66.3,31 66.8,31 Z" fill="#37474F" />
+
+    <!-- Tractor Cabin Frame & Pillars -->
+    <path d="M31,27 L55,27 L60,46 L29,46 Z" fill="#1E293B" />
+
+    <!-- Cabin Tinted Panoramic Glass Window -->
+    <path d="M33.5,29.5 L53,29.5 L57.2,44.5 L31.8,44.5 Z" fill="url(#cabinGlass)" />
+
+    <!-- Cabin Glass Diagonal Reflection Glint -->
+    <path d="M36,29.5 L41,29.5 L36,44.5 L32.5,44.5 Z" fill="#FFFFFF" fill-opacity="0.4" />
+
+    <!-- Cabin Center Pillar & Steering Wheel Silhouette -->
+    <path d="M43,29.5 L45.2,29.5 L46.5,44.5 L44.3,44.5 Z" fill="#1E293B" />
+    <path d="M48,43 L51.5,38.5 M49.5,37 L53.5,40" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round" />
+
+    <!-- Cabin Aerodynamic Roof Canopy -->
+    <path d="M28.5,24.5 L56.5,24.5 C58.2,24.5 59.5,25.8 59.5,27.5 L59.5,28.5 L27.5,28.5 L27.5,25.5 C27.5,24.9 28,24.5 28.5,24.5 Z" fill="url(#roofRed)" />
+    <path d="M54,22.5 L57,22.5 C57.6,22.5 58,23 58,23.5 L58,24.5 L53,24.5 L53,23.5 C53,23 53.4,22.5 54,22.5 Z" fill="#FFD54F" />
+
+    <!-- Tractor Engine Dark Chassis Underbody -->
+    <path d="M34,53 L83,53 L81,62 L34,62 Z" fill="#263238" />
+
+    <!-- Tractor Main Hood / Bonnet -->
+    <path d="M54,41 L82,42.5 C85.5,42.7 88,45.5 87.5,49 L86,56.5 L52,56.5 Z" fill="url(#hoodRed)" />
+
+    <!-- Hood Chrome & Gold Racing Stripe -->
+    <path d="M55,47.5 L86.8,48.5 L86.4,50.8 L54.5,50 Z" fill="#FFD54F" />
+    <path d="M55,46.3 L86.9,47.3 L86.8,48.3 L54.8,47.3 Z" fill="#FFFFFF" />
+
+    <!-- Front Dark Mesh Grille & Glowing LED Headlight -->
+    <path d="M83.5,44 L87,44.5 L85.5,55.5 L82,55.5 Z" fill="#1E293B" />
+    <path d="M83.5,45.2 L86.8,45.6 L86.4,48.2 L83.1,47.8 Z" fill="#FFF59D" />
+
+    <!-- Rear Wheel Heavy Fender / Mudguard -->
+    <path d="M15,49 C18,38.5 27.5,33 38,34 C46.5,34.8 53.5,40.5 56,48.5 L51.5,50.5 C49.2,44 43.8,39.5 37,39 C29,38.3 22,42.8 19.5,50.5 Z" fill="url(#fenderRed)" />
+
+    <!-- Rear Large Wheel (Stopwatch / Timer Hub) -->
+    <circle cx="35" cy="57.5" r="19.5" fill="#1A2332" />
+    <circle cx="35" cy="57.5" r="18.3" fill="none" stroke="#37474F" stroke-width="2.8" />
+    <path d="M35,37.5 L35,40.5 M44,40 L42.5,42.5 M51,46.5 L48.5,48 M54,56.5 L51,56.5 M51,66.5 L48.5,65 M44,73.5 L42.5,71 M35,76.5 L35,73.5 M26,73.5 L27.5,71 M19,66.5 L21.5,65 M16,56.5 L19,56.5 M19,46.5 L21.5,48 M26,40 L27.5,42.5" stroke="#0F172A" stroke-width="2.2" />
+    <circle cx="35" cy="57.5" r="14.5" fill="#FFB300" />
+    <circle cx="35" cy="57.5" r="12.3" fill="#FFFFFF" />
+    <path d="M35,46.8 L35,48.6 M45.7,57.5 L43.9,57.5 M35,68.2 L35,66.4 M24.3,57.5 L26.1,57.5 M42.5,50 L41.3,51.2 M42.5,65 L41.3,63.8 M27.5,65 L28.7,63.8 M27.5,50 L28.7,51.2" stroke="#0D47A1" stroke-width="1.6" stroke-linecap="round" />
+    <path d="M35,57.5 L35,50" stroke="#D32F2F" stroke-width="2.2" stroke-linecap="round" />
+    <path d="M35,57.5 L41.5,60.5" stroke="#0D47A1" stroke-width="2.2" stroke-linecap="round" />
+    <circle cx="35" cy="57.5" r="2" fill="#FFB300" />
+
+    <!-- Front Tractor Wheel -->
+    <circle cx="75" cy="64.5" r="12.5" fill="#1A2332" />
+    <circle cx="75" cy="64.5" r="11.3" fill="none" stroke="#37474F" stroke-width="2" />
+    <path d="M75,51.5 L75,54 M83,55 L81,57 M87,63.5 L84.5,63.5 M83,72 L81,70 M75,76 L75,73.5 M67,72 L69,70 M63,63.5 L65.5,63.5 M67,55 L69,57" stroke="#0F172A" stroke-width="1.8" />
+    <circle cx="75" cy="64.5" r="8" fill="#FFB300" />
+    <circle cx="75" cy="64.5" r="5.5" fill="#FFFFFF" />
+    <circle cx="75" cy="64.5" r="2.7" fill="#C62828" />
+
+    <!-- Agricultural Field Curves / Green Ground Wave at Bottom -->
+    <path d="M18,75 C36,71 72,71 90,75 C83,86.5 70,94 54,94 C38,94 25,86.5 18,75 Z" fill="url(#fieldGreen)" />
+    <path d="M24,78 Q40,74.5 54,75.5 M30,83.5 Q44,80 54,81 M84,78 Q68,74.5 54,75.5 M78,83.5 Q64,80 54,81" fill="none" stroke="#A5D6A7" stroke-opacity="0.4" stroke-width="1.5" stroke-linecap="round" />
+
+    <!-- Billing Shield / Coin Emblem Centered in Lower Foreground -->
+    <circle cx="54" cy="76" r="15" fill="#FFFFFF" />
+    <circle cx="54" cy="76" r="12.8" fill="url(#coinGreen)" />
+
+    <!-- Bold Indian Rupee (₹) Symbol Inside Billing Badge -->
+    <path d="M48.5,69.5 L59.5,69.5 M48.5,73.5 L59.5,73.5 M48.5,69.5 L54,69.5 C56.5,69.5 58,71 58,73.5 C58,76 56.2,77.5 53.5,77.5 L49.5,77.5 L57.5,84.2" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
