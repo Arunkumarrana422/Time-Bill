@@ -47,9 +47,12 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
+import androidx.compose.ui.platform.testTag
 import com.example.R
 import com.example.data.model.UserProfile
 import com.example.data.repository.TimeBillRepository
+import com.example.ui.legal.LegalDocumentScreen
+import com.example.ui.legal.LegalSection
 import com.example.ui.util.clearFocusOnTap
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -108,6 +111,8 @@ fun AuthScreen(
 
     var authBannerError by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
+    var activeLegalSection by remember { mutableStateOf<LegalSection?>(null) }
+    var lastOpenedLegalSection by remember { mutableStateOf(LegalSection.TERMS) }
 
     fun clearAllErrors() {
         emailError = null
@@ -309,14 +314,27 @@ fun AuthScreen(
                 .clearFocusOnTap(),
             color = MaterialTheme.colorScheme.background
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val viewportHeight = maxHeight
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = viewportHeight)
+                            .padding(horizontal = 24.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                 // App Branding Header
                 Text(
                     text = "Time Bill",
@@ -884,7 +902,112 @@ fun AuthScreen(
                         }
                     }
                 }
+                        }
+
+                // Bottom Legal Footer matching reference layout
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 24.dp, bottom = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "By continuing, you agree to our",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Terms & Conditions",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    lastOpenedLegalSection = LegalSection.TERMS
+                                    activeLegalSection = LegalSection.TERMS
+                                }
+                                .padding(horizontal = 4.dp, vertical = 6.dp)
+                                .testTag("auth_terms_link")
+                        )
+                        Text(
+                            text = "  •  ",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Privacy Policy",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    lastOpenedLegalSection = LegalSection.PRIVACY
+                                    activeLegalSection = LegalSection.PRIVACY
+                                }
+                                .padding(horizontal = 4.dp, vertical = 6.dp)
+                                .testTag("auth_privacy_link")
+                        )
+                        Text(
+                            text = "  •  ",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Disclaimer",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    lastOpenedLegalSection = LegalSection.DISCLAIMER
+                                    activeLegalSection = LegalSection.DISCLAIMER
+                                }
+                                .padding(horizontal = 4.dp, vertical = 6.dp)
+                                .testTag("auth_disclaimer_link")
+                        )
+                    }
+                }
+                    }
+                }
             }
+        }
+
+        // Full-Screen Legal Document Screen (not a dialog)
+        AnimatedVisibility(
+            visible = activeLegalSection != null,
+            enter = slideInHorizontally(
+                initialOffsetX = { fullWidth -> fullWidth },
+                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+            ),
+            exit = slideOutHorizontally(
+                targetOffsetX = { fullWidth -> fullWidth },
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+            ),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            LegalDocumentScreen(
+                initialSection = activeLegalSection ?: lastOpenedLegalSection,
+                onBack = { activeLegalSection = null }
+            )
         }
     }
 }

@@ -5,10 +5,14 @@ import com.example.ui.util.formatIndianCurrency
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -16,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Expense
@@ -110,38 +115,82 @@ fun ExpenseListScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 val expensesList = expensesState.value
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp + padding.calculateBottomPadding())
-                ) {
-                    items(expensesList.size) { index ->
-                        val expense = expensesList[index]
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp).fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                if (expensesList.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 32.dp, vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                modifier = Modifier.size(68.dp)
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(expense.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                    Text("Category: ${expense.category} • ${expense.date}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (expense.description.isNotEmpty()) {
-                                        Text(expense.description, style = MaterialTheme.typography.bodySmall)
-                                    }
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.ReceiptLong,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(34.dp)
+                                    )
                                 }
-                                Text("-₹${formatIndianCurrency(expense.amount)}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = androidx.compose.ui.graphics.Color(0xFFDC2626))
                             }
-                            if (index < expensesList.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 0.8.dp,
-                                    color = androidx.compose.ui.graphics.Color.LightGray.copy(alpha = 0.5f)
-                                )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "No Expenses Yet",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "No business expenses recorded yet.\nTap the + button below to add diesel, repair, or maintenance expenses.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp + padding.calculateBottomPadding())
+                    ) {
+                        items(expensesList.size) { index ->
+                            val expense = expensesList[index]
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp).fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(expense.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        Text("Category: ${expense.category} • ${expense.date}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        if (expense.description.isNotEmpty()) {
+                                            Text(expense.description, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                    Text("-₹${formatIndianCurrency(expense.amount)}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = androidx.compose.ui.graphics.Color(0xFFDC2626))
+                                }
+                                if (index < expensesList.lastIndex) {
+                                    HorizontalDivider(
+                                        thickness = 0.8.dp,
+                                        color = androidx.compose.ui.graphics.Color.LightGray.copy(alpha = 0.5f)
+                                    )
+                                }
                             }
                         }
                     }
                 }
-        }
+            }
         }
 
         if (showAddDialog) {

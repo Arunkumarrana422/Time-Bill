@@ -141,10 +141,18 @@ fun PaymentListScreen(
                 ) {
                     items(filteredPayments.size) { index ->
                         val payment = filteredPayments[index]
-                        val job = if (payment.jobId.isNotEmpty()) jobsState.value.find { it.jobId == payment.jobId } else null
+                        val job = when {
+                            payment.jobId.isNotEmpty() -> jobsState.value.find { it.jobId == payment.jobId }
+                            else -> {
+                                val custJobs = jobsState.value.filter { it.customerId == payment.customerId }
+                                if (custJobs.size == 1) custJobs.first() else null
+                            }
+                        }
                         val displayDescription = when {
-                            job != null -> "Payment for ${job.serviceName}"
-                            payment.notes.isNotBlank() && !payment.notes.startsWith("Payment for job job_") -> payment.notes
+                            job != null && job.serviceName.isNotBlank() -> "Payment for ${job.serviceName}"
+                            payment.notes.isNotBlank() &&
+                                !payment.notes.startsWith("Payment for job job_") &&
+                                !payment.notes.equals("Payment", ignoreCase = true) -> payment.notes
                             payment.notes.startsWith("Payment for job job_") -> {
                                 val cleanJob = jobsState.value.find { payment.notes.contains(it.jobId) }
                                 if (cleanJob != null) "Payment for ${cleanJob.serviceName}" else "Payment for Work"

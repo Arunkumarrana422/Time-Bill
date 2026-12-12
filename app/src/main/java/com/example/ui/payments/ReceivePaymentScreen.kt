@@ -87,17 +87,24 @@ fun ReceivePaymentScreen(
         customerJobs.filter { it.pendingAmount > 0 }
     }
 
-    // Auto set default amount once customer is loaded and amount is empty
-    LaunchedEffect(selectedCustomer, pendingJobs, pendingDue) {
-        if (selectedCustomer != null && payAmount.isEmpty()) {
+    // Auto set default job, amount, and notes once customer & pending jobs are loaded
+    LaunchedEffect(selectedCustomer?.customerId, pendingJobs) {
+        if (selectedCustomer != null) {
             val firstPending = pendingJobs.firstOrNull()
-            selectedJobForPayment = firstPending
-            val defaultAmt = (firstPending?.pendingAmount ?: 0.0).toInt()
-            if (defaultAmt > 0) {
-                payAmount = defaultAmt.toString()
+            if (selectedJobForPayment == null && firstPending != null) {
+                selectedJobForPayment = firstPending
             }
-            if (payNotes.isEmpty()) {
-                payNotes = if (firstPending != null) "Payment for ${firstPending.serviceName}" else "Payment"
+            val activeJob = selectedJobForPayment ?: firstPending
+            if (payAmount.isEmpty()) {
+                val defaultAmt = (activeJob?.pendingAmount ?: pendingDue).toInt()
+                if (defaultAmt > 0) {
+                    payAmount = defaultAmt.toString()
+                }
+            }
+            if (activeJob != null && activeJob.serviceName.isNotBlank() &&
+                (payNotes.isBlank() || payNotes.equals("Payment", ignoreCase = true) || payNotes.equals("Payment for Services", ignoreCase = true))
+            ) {
+                payNotes = "Payment for ${activeJob.serviceName}"
             }
         }
     }
@@ -495,13 +502,15 @@ fun ReceivePaymentScreen(
                     scope.launch {
                         val cust = selectedCustomer!!
                         val payId = com.example.ui.util.BackendIdGenerator.generatePaymentId(cust.name, amt, payMethod, payDate)
-                        val chosenJobId = selectedJobForPayment?.jobId ?: ""
-                        val paymentDesc = if (payNotes.isNotBlank()) {
-                            payNotes.trim()
-                        } else if (selectedJobForPayment != null) {
-                            "Payment for ${selectedJobForPayment!!.serviceName}"
-                        } else {
-                            "Payment for Services"
+                        val chosenJob = selectedJobForPayment ?: pendingJobs.firstOrNull()
+                        val chosenJobId = chosenJob?.jobId ?: ""
+                        val trimmedNotes = payNotes.trim()
+                        val paymentDesc = when {
+                            trimmedNotes.isNotBlank() &&
+                                !trimmedNotes.equals("Payment", ignoreCase = true) &&
+                                !trimmedNotes.equals("Payment for Services", ignoreCase = true) -> trimmedNotes
+                            chosenJob != null && chosenJob.serviceName.isNotBlank() -> "Payment for ${chosenJob.serviceName}"
+                            else -> "Payment for Services"
                         }
 
                         val payment = Payment(

@@ -10,9 +10,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,14 +30,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -268,19 +275,44 @@ fun SettingsScreen(
                 }
             }
 
-            // User Profile Section without Card shadow
+            // Business Profile Header Row + Elevated Profile Card
+            val isDark = isSystemInDarkTheme()
+            val profileCardBg = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else Color.White
+            val profileCardBorder = if (isDark) {
+                BorderStroke(
+                    width = 1.2.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+                            Color.White.copy(alpha = 0.34f),
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+                        )
+                    )
+                )
+            } else {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+            }
+            val rowDividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.32f else 0.45f)
+
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Header Row: "Business Profile" + Outlined Pill "Edit Profile" Button
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Business Profile", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    TextButton(
+                    Text(
+                        text = "Business Profile",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    OutlinedButton(
                         onClick = {
                             editName = inferredName
                             editBusinessName = userProfile?.businessName?.takeIf { it != "My Business" && !it.endsWith("Farm & Machinery Services") } ?: ""
@@ -289,98 +321,186 @@ fun SettingsScreen(
                             editDefaultService = userProfile?.defaultService ?: "Tractor Ploughing"
                             editDefaultRate = (userProfile?.defaultRate ?: 1000.0).toInt().toString()
                             showEditProfileDialog = true
-                        }
+                        },
+                        shape = CircleShape,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.6f else 0.45f)
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.14f else 0.06f),
+                            contentColor = MaterialTheme.colorScheme.primary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 36.dp)
+                            .testTag("edit_profile_button")
                     ) {
-                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Edit Profile")
-                    }
-                }
-
-                // Profile Photo Circle with Camera Badge
-                Box(
-                    modifier = Modifier.size(96.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    UserAvatar(
-                        photoUri = activePhotoUri,
-                        name = inferredName,
-                        email = displayEmail,
-                        size = 86.dp,
-                        borderColor = MaterialTheme.colorScheme.primary,
-                        borderWidth = 2.5.dp,
-                        onClick = {
-                            photoPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        }
-                    )
-
-                    if (isPhotoLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(32.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 3.dp
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Edit Profile",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
+                }
 
-                    // Bottom-Right Camera Icon Badge
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        shadowElevation = 0.dp,
-                        border = androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
+                // Business Profile Card
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = profileCardBg,
+                    border = profileCardBorder,
+                    shadowElevation = if (isDark) 4.dp else 2.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("business_profile_card")
+                ) {
+                    Column(
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(32.dp)
-                            .clickable {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        // Profile Photo Circle with Outer Ring, Inner Gap & Camera Badge
+                        Box(
+                            modifier = Modifier.size(104.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(98.dp)
+                                    .clip(CircleShape)
+                                    .border(2.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                    .background(profileCardBg)
+                                    .padding(4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                UserAvatar(
+                                    photoUri = activePhotoUri,
+                                    name = inferredName,
+                                    email = displayEmail,
+                                    size = 90.dp,
+                                    borderColor = Color.Transparent,
+                                    borderWidth = 0.dp,
+                                    onClick = {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
                                 )
                             }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.CameraAlt,
-                                contentDescription = "Change Photo",
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary
+
+                            if (isPhotoLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(32.dp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    strokeWidth = 3.dp
+                                )
+                            }
+
+                            // Bottom-Right Camera Icon Badge
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                shadowElevation = 3.dp,
+                                border = BorderStroke(2.5.dp, profileCardBg),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(34.dp)
+                                    .testTag("change_profile_photo_button")
+                                    .clickable {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.CameraAlt,
+                                        contentDescription = "Change Photo",
+                                        modifier = Modifier.size(17.dp),
+                                        tint = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Centered Owner Name below Avatar
+                        Text(
+                            text = inferredName,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        HorizontalDivider(thickness = 0.8.dp, color = rowDividerColor)
+
+                        // Icon-Prefixed Business Details List
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            ProfileInfoRow(
+                                icon = Icons.Default.Person,
+                                label = "Owner Name",
+                                value = inferredName
+                            )
+                            HorizontalDivider(thickness = 0.8.dp, color = rowDividerColor)
+
+                            ProfileInfoRow(
+                                icon = Icons.Default.BusinessCenter,
+                                label = "Business Name",
+                                value = displayBusiness,
+                                valueColor = if (displayBusiness == "Not set") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                            )
+                            HorizontalDivider(thickness = 0.8.dp, color = rowDividerColor)
+
+                            ProfileInfoRow(
+                                icon = Icons.Default.Email,
+                                label = "Email Address",
+                                value = displayEmail
+                            )
+                            HorizontalDivider(thickness = 0.8.dp, color = rowDividerColor)
+
+                            ProfileInfoRow(
+                                icon = Icons.Default.Phone,
+                                label = "Mobile Number",
+                                value = displayMobile,
+                                valueColor = if (displayMobile == "Not set") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                            )
+                            HorizontalDivider(thickness = 0.8.dp, color = rowDividerColor)
+
+                            ProfileInfoRow(
+                                icon = Icons.Default.LocationOn,
+                                label = "Village / Location",
+                                value = displayAddress,
+                                valueColor = if (displayAddress == "Not set") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                            )
+                            HorizontalDivider(thickness = 0.8.dp, color = rowDividerColor)
+
+                            ProfileInfoRow(
+                                icon = Icons.Default.CurrencyRupee,
+                                label = "Default Hourly Rate",
+                                value = displayRate,
+                                filledCircleIcon = true,
+                                highlightBadge = true,
+                                isDark = isDark
                             )
                         }
                     }
                 }
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    ProfileInfoRow(label = "Owner Name", value = inferredName)
-                    HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
-                    ProfileInfoRow(
-                        label = "Business Name",
-                        value = displayBusiness,
-                        valueColor = if (displayBusiness == "Not set") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                    )
-                    HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
-                    ProfileInfoRow(label = "Email Address", value = displayEmail)
-                    HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
-                    ProfileInfoRow(
-                        label = "Mobile Number",
-                        value = displayMobile,
-                        valueColor = if (displayMobile == "Not set") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                    )
-                    HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
-                    ProfileInfoRow(
-                        label = "Village / Location",
-                        value = displayAddress,
-                        valueColor = if (displayAddress == "Not set") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                    )
-                    HorizontalDivider(thickness = 0.8.dp, color = Color.LightGray.copy(alpha = 0.5f))
-                    ProfileInfoRow(label = "Default Hourly Rate", value = displayRate)
-                }
             }
-
-            HorizontalDivider(thickness = 1.dp, color = Color.LightGray.copy(alpha = 0.6f))
 
             // Quick App Management List without Card or shadow
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1033,17 +1153,83 @@ fun SettingsScreen(
 
 @Composable
 fun ProfileInfoRow(
+    icon: ImageVector,
     label: String,
     value: String,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    filledCircleIcon: Boolean = false,
+    highlightBadge: Boolean = false,
+    isDark: Boolean = isSystemInDarkTheme()
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = valueColor)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(end = 12.dp)
+        ) {
+            if (filledCircleIcon) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+
+        if (highlightBadge) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.12f)
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        } else {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = valueColor,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+        }
     }
 }
 

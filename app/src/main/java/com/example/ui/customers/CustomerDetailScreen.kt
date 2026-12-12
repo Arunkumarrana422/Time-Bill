@@ -26,13 +26,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Job
 import com.example.data.repository.TimeBillRepository
 import com.example.ui.navigation.Screen
+import com.example.ui.util.PdfInvoiceGenerator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -56,6 +59,8 @@ fun CustomerDetailScreen(
     val customersState = repository.observeCustomers(currentUserId).collectAsState(initial = repository.getCachedCustomers(currentUserId) ?: emptyList())
     val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = repository.getCachedJobs(currentUserId) ?: emptyList())
     val paymentsState = repository.observePayments(currentUserId).collectAsState(initial = repository.getCachedPayments(currentUserId) ?: emptyList())
+    val userProfileState = repository.observeUserProfile(currentUserId).collectAsState(initial = repository.getCachedUserProfile(currentUserId))
+    val userProfile = userProfileState.value
 
     val customer = customersState.value.find { it.customerId == customerId }
     val customerJobs = jobsState.value.filter { it.customerId == customerId }
@@ -87,25 +92,39 @@ fun CustomerDetailScreen(
 
     val topBarContent: @Composable () -> Unit = {
         TopAppBar(
-            title = { Text(customer.name, fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    text = customer.name,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                 }
             },
             actions = {
+                IconButton(
+                    onClick = {
+                        PdfInvoiceGenerator.generateAndShareCustomerLedgerPdf(
+                            context = context,
+                            customer = customer,
+                            customerJobs = customerJobs,
+                            customerPayments = customerPayments,
+                            userProfile = userProfile
+                        )
+                    },
+                    modifier = Modifier.testTag("customer_share_pdf_button")
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = "Share Customer Statement PDF")
+                }
                 IconButton(onClick = {
                     val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${customer.mobile}"))
                     context.startActivity(intent)
                 }) {
                     Icon(Icons.Default.Phone, contentDescription = "Call")
-                }
-                IconButton(onClick = {
-                    val msg = "Hello ${customer.name}, your total bill is ₹${formatIndianCurrency(totalBilling)}, Total Paid: ₹${formatIndianCurrency(effectivePaid)}, and Pending Due: ₹${formatIndianCurrency(pendingDue)} for Time Bill work. Please make payment at your earliest convenience. Thank you!"
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=${customer.mobile}&text=${Uri.encode(msg)}"))
-                    context.startActivity(intent)
-                }) {
-                    Icon(Icons.Default.Chat, contentDescription = "WhatsApp Reminder", tint = Color(0xFF25D366))
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
@@ -330,14 +349,29 @@ fun CustomerDetailScreen(
             } else {
                 items(customerPayments.size) { index ->
                     val payment = customerPayments[index]
+                    val linkedJob = when {
+                        payment.jobId.isNotBlank() -> customerJobs.find { it.jobId == payment.jobId }
+                        customerJobs.size == 1 -> customerJobs.first()
+                        else -> null
+                    }
+                    val paymentTitle = when {
+                        linkedJob != null && linkedJob.serviceName.isNotBlank() &&
+                            (payment.notes.isBlank() ||
+                             payment.notes.equals("Payment", ignoreCase = true) ||
+                             payment.notes.equals("Payment for Services", ignoreCase = true) ||
+                             payment.notes.contains("job_")) -> "Payment for ${linkedJob.serviceName}"
+                        payment.notes.isNotBlank() && !payment.notes.contains("job_") && !payment.notes.equals("Payment", ignoreCase = true) -> payment.notes
+                        linkedJob != null && linkedJob.serviceName.isNotBlank() -> "Payment for ${linkedJob.serviceName}"
+                        else -> "Payment via ${payment.method}"
+                    }
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp).fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
-                                Text(if (payment.notes.isNotBlank() && !payment.notes.contains("job_")) payment.notes else "Payment via ${payment.method}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(paymentTitle, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 Text("${payment.method} • ${payment.date}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text("₹${formatIndianCurrency(payment.amount)}", fontWeight = FontWeight.Bold, color = Color(0xFF16A34A), fontSize = 15.sp)

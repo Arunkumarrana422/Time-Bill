@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
@@ -40,6 +39,8 @@ import com.example.ui.services.ServiceListScreen
 import com.example.ui.setup.SetupScreen
 import com.example.ui.timer.ManualJobScreen
 import com.example.ui.timer.TimerScreen
+import com.example.ui.legal.LegalDocumentScreen
+import com.example.ui.legal.LegalSection
 import com.example.ui.settings.UpdatePasswordScreen
 import com.example.ui.util.PdfInvoiceGenerator
 import com.example.ui.util.formatIndianCurrency
@@ -103,6 +104,9 @@ sealed class Screen(val route: String) {
     object Calendar : Screen("calendar")
     object Settings : Screen("settings")
     object UpdatePassword : Screen("update_password")
+    object Legal : Screen("legal?section={section}") {
+        fun createRoute(section: String = LegalSection.TERMS.key) = "legal?section=$section"
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,7 +126,7 @@ fun TimeBillNavGraph(
     val topBarRegistry = remember { StationaryTopBarRegistry() }
 
     val safeNavigate: (String) -> Unit = { route ->
-        if (!isConnected && route != Screen.Timer.route) {
+        if (!isConnected && route != Screen.Timer.route && !route.startsWith("legal")) {
             onOfflineActionBlocked()
         } else {
             navController.navigate(route)
@@ -159,22 +163,11 @@ fun TimeBillNavGraph(
                         // Frame-0 instant header fallback before new screen registers its SideEffect
                         when (currentRoute) {
                             Screen.JobDetail.route -> {
-                                val jobId = currentBackStackEntry?.arguments?.getString("jobId") ?: ""
-                                val job = repository.getCachedJobs(currentUserId)?.find { it.jobId == jobId }
                                 TopAppBar(
                                     title = { Text("Invoice", fontWeight = FontWeight.Bold) },
                                     navigationIcon = {
                                         IconButton(onClick = { navController.popBackStack() }) {
                                             Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                                        }
-                                    },
-                                    actions = {
-                                        if (job != null) {
-                                            IconButton(onClick = {
-                                                PdfInvoiceGenerator.generateAndShareInvoicePdf(context, job, userProfile)
-                                            }) {
-                                                Icon(Icons.Default.Share, contentDescription = "Share Invoice PDF")
-                                            }
                                         }
                                     },
                                     colors = TopAppBarDefaults.topAppBarColors(
@@ -188,8 +181,17 @@ fun TimeBillNavGraph(
                             Screen.CustomerDetail.route -> {
                                 val customerId = currentBackStackEntry?.arguments?.getString("customerId") ?: ""
                                 val customer = repository.getCachedCustomers(currentUserId)?.find { it.customerId == customerId }
+                                val cachedCustomerJobs = repository.getCachedJobs(currentUserId)?.filter { it.customerId == customerId } ?: emptyList()
+                                val cachedCustomerPayments = repository.getCachedPayments(currentUserId)?.filter { it.customerId == customerId } ?: emptyList()
                                 TopAppBar(
-                                    title = { Text(customer?.name ?: "Customer", fontWeight = FontWeight.Bold) },
+                                    title = {
+                                        Text(
+                                            text = customer?.name ?: "Customer",
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
+                                    },
                                     navigationIcon = {
                                         IconButton(onClick = { navController.popBackStack() }) {
                                             Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -198,16 +200,21 @@ fun TimeBillNavGraph(
                                     actions = {
                                         if (customer != null) {
                                             IconButton(onClick = {
+                                                PdfInvoiceGenerator.generateAndShareCustomerLedgerPdf(
+                                                    context = context,
+                                                    customer = customer,
+                                                    customerJobs = cachedCustomerJobs,
+                                                    customerPayments = cachedCustomerPayments,
+                                                    userProfile = userProfile
+                                                )
+                                            }) {
+                                                Icon(Icons.Default.Share, contentDescription = "Share Customer Statement PDF")
+                                            }
+                                            IconButton(onClick = {
                                                 val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${customer.mobile}"))
                                                 context.startActivity(intent)
                                             }) {
                                                 Icon(Icons.Default.Phone, contentDescription = "Call")
-                                            }
-                                            IconButton(onClick = {
-                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=${customer.mobile}"))
-                                                context.startActivity(intent)
-                                            }) {
-                                                Icon(Icons.Default.Chat, contentDescription = "WhatsApp Reminder", tint = Color(0xFF25D366))
                                             }
                                         }
                                     },
@@ -230,6 +237,7 @@ fun TimeBillNavGraph(
                                     Screen.Expenses.route -> "Expenses Manager"
                                     Screen.Calendar.route -> "Job Calendar"
                                     Screen.UpdatePassword.route -> "Update Password"
+                                    Screen.Legal.route -> LegalSection.fromKey(currentBackStackEntry?.arguments?.getString("section")).fullTitle
                                     else -> ""
                                 }
                                 if (fallbackTitle.isNotEmpty()) {
@@ -446,6 +454,24 @@ fun TimeBillNavGraph(
                     composable(Screen.UpdatePassword.route) { backStackEntry ->
                         CompositionLocalProvider(LocalNavBackStackEntryId provides backStackEntry.id) {
                             UpdatePasswordScreen(
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                    }
+                    composable(
+                        route = Screen.Legal.route,
+                        arguments = listOf(
+                            navArgument("section") {
+                                type = NavType.StringType
+                                defaultValue = LegalSection.TERMS.key
+                                nullable = true
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val sectionKey = backStackEntry.arguments?.getString("section")
+                        CompositionLocalProvider(LocalNavBackStackEntryId provides backStackEntry.id) {
+                            LegalDocumentScreen(
+                                initialSection = LegalSection.fromKey(sectionKey),
                                 onBack = { navController.popBackStack() }
                             )
                         }

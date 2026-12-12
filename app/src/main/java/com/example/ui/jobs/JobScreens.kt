@@ -415,10 +415,7 @@ fun JobDetailScreen(
     repository: TimeBillRepository,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
     val jobsState = repository.observeJobs(currentUserId).collectAsState(initial = repository.getCachedJobs(currentUserId) ?: emptyList())
-    val userProfileState = repository.observeUserProfile(currentUserId).collectAsState(initial = repository.getCachedUserProfile(currentUserId))
-    val userProfile = userProfileState.value
     val job = jobsState.value.find { h -> h.jobId == jobId }
 
     if (job == null) {
@@ -437,13 +434,6 @@ fun JobDetailScreen(
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                }
-            },
-            actions = {
-                IconButton(onClick = {
-                    PdfInvoiceGenerator.generateAndShareInvoicePdf(context, job, userProfile)
-                }) {
-                    Icon(Icons.Default.Share, contentDescription = "Share Invoice PDF")
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
